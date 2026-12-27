@@ -168,7 +168,7 @@
           <img id="extsync-thumb" src="" alt="영상 썸네일" class="absolute inset-0 w-full h-full object-cover opacity-30" />
           <div class="relative z-10 w-full h-full flex flex-col items-center justify-center px-3 pt-10 pb-2 text-center bg-gradient-to-t from-black/85 via-black/45 to-black/60">
             <div class="text-[10px] font-bold text-sky-300 bg-sky-500/20 border border-sky-400/35 px-2.5 py-0.5 rounded-full mb-1">
-              외부 창 동기화 타이머 (최대 60:00)
+              외부 창 동기화 타이머
             </div>
             <div id="extsync-clock" class="font-en text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums drop-shadow">
               0:00
@@ -368,8 +368,8 @@
         <!-- Always-visible inline Add Media Form -->
         <div class="bg-white rounded-2xl border border-[#e8e1d6] p-4 shadow-sm space-y-3" id="inline-add-card">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold text-[#1f2937]">링크 · 파일 추가 <span class="text-[#0b62f5] font-bold">(최대 60분)</span></h2>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#0b62f5]">최대 3,600초</span>
+            <h2 class="text-sm font-extrabold text-[#1f2937]">링크 · 파일 추가 <span class="text-[#0b62f5] font-bold">(전체 길이)</span></h2>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#0b62f5]">끝까지 자동</span>
           </div>
           <div id="inline-add-form-slot"></div>
         </div>
@@ -466,7 +466,7 @@
     <div id="add-media-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div class="sheet-enter w-full sm:max-w-[520px] max-h-[90dvh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-extrabold text-[#1f2937]">영상 · 음성 · 자막 추가 (최대 60분)</h2>
+          <h2 class="text-base font-extrabold text-[#1f2937]">영상 · 음성 · 자막 추가 (전체 길이)</h2>
           <button type="button" id="btn-close-add-modal" class="w-8 h-8 rounded-full bg-[#f3efe7] text-[#475569] font-bold">×</button>
         </div>
         <div id="modal-add-form-slot"></div>
@@ -578,19 +578,19 @@
       <input type="text" class="af-title-input w-full text-xs p-2.5 rounded-xl border border-[#d6cec0] bg-[#fcfbf8]"
              placeholder="강의 제목 (비워두면 자동 생성)" />
 
-      <!-- Duration Range up to 60:00 -->
+      <!-- Duration Range: empty end = to the end of the video -->
       <div class="grid grid-cols-3 gap-2 items-center bg-[#faf7f2] p-2.5 rounded-xl border border-[#ece5d9]">
         <div>
           <label class="block text-[10px] font-bold text-[#64748b] mb-0.5">시작 (MM:SS)</label>
           <input type="text" class="af-start-input w-full text-xs p-1.5 rounded-lg border border-[#d6cec0] bg-white tabular-nums" value="0:00" />
         </div>
         <div>
-          <label class="block text-[10px] font-bold text-[#64748b] mb-0.5">종료 (최대 60:00)</label>
-          <input type="text" class="af-end-input w-full text-xs p-1.5 rounded-lg border border-[#d6cec0] bg-white tabular-nums" value="10:00" />
+          <label class="block text-[10px] font-bold text-[#64748b] mb-0.5">종료 (비우면 끝까지)</label>
+          <input type="text" class="af-end-input w-full text-xs p-1.5 rounded-lg border border-[#d6cec0] bg-white tabular-nums" value="" placeholder="끝까지" />
         </div>
         <div class="text-right">
           <div class="text-[10px] font-bold text-[#64748b]">선택 길이</div>
-          <div class="af-range-total text-xs font-extrabold text-[#0b62f5] tabular-nums">총 10:00</div>
+          <div class="af-range-total text-xs font-extrabold text-[#0b62f5] tabular-nums">끝까지</div>
         </div>
       </div>
 
@@ -618,7 +618,6 @@
     'use strict';
 
     // ==================== CONSTANTS & STORAGE HELPERS ====================
-    const MAX_DURATION_SEC = 3600; // 60:00
     const STORAGE_KEY_LESSONS = 'shadow_note_custom_lessons_v2';
     const STORAGE_KEY_BOOKMARKS = 'shadow_note_bookmarks_v2';
     const STORAGE_KEY_VOCAB = 'shadow_note_vocab_v2';
@@ -818,9 +817,28 @@
       return l.sentences[idx];
     }
 
-    // ==================== TIME PARSING & FORMATTING (UP TO 60:00) ====================
+    // rangeEnd === null means "to the end of the video" (full length).
+    // rangeExplicit === true only when the user typed an end time themselves.
+    function lessonLastSentenceEnd(l) {
+      if (!l || !l.sentences || !l.sentences.length) return 0;
+      return l.sentences.reduce((m, x) => Math.max(m, Number(x.end) || 0), 0);
+    }
+    function lessonExplicitEnd(l) {
+      const start = (l && l.rangeStart) || 0;
+      return (l && l.rangeExplicit && Number.isFinite(l.rangeEnd) && l.rangeEnd > start) ? l.rangeEnd : null;
+    }
+    function lessonRangeEnd(l) {
+      const start = (l && l.rangeStart) || 0;
+      if (l && Number.isFinite(l.rangeEnd) && l.rangeEnd > start) return l.rangeEnd;
+      if (l && Number.isFinite(l.durationSec) && l.durationSec > start) return l.durationSec;
+      const last = lessonLastSentenceEnd(l);
+      if (last > start) return last;
+      return start + 60;
+    }
+
+    // ==================== TIME PARSING & FORMATTING ====================
     function formatTime(sec) {
-      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const s = Math.max(0, Math.floor(Number.isFinite(Number(sec)) ? Number(sec) : 0));
       if (s >= 3600) {
         const h = Math.floor(s / 3600);
         const m = Math.floor((s % 3600) / 60);
@@ -833,24 +851,24 @@
     }
 
     function parseTimeInput(str) {
-      if (typeof str === 'number') return Math.max(0, Math.min(MAX_DURATION_SEC, str));
+      if (typeof str === 'number') return Math.max(0, Math.floor(str));
       const clean = String(str || '').trim();
       if (!clean) return 0;
-      if (/^\d+(\.\d+)?$/.test(clean)) return Math.max(0, Math.min(MAX_DURATION_SEC, Math.floor(Number(clean))));
+      if (/^\d+(\.\d+)?$/.test(clean)) return Math.max(0, Math.floor(Number(clean)));
       const parts = clean.split(':').map(n => Number(n));
       if (parts.some(n => Number.isNaN(n))) return 0;
       let total = 0;
       if (parts.length === 3) total = parts[0] * 3600 + parts[1] * 60 + parts[2];
       else if (parts.length === 2) total = parts[0] * 60 + parts[1];
-      return Math.max(0, Math.min(MAX_DURATION_SEC, Math.floor(total)));
+      return Math.max(0, Math.floor(total));
     }
 
     function parseYouTubeTimeParam(val) {
       if (!val) return 0;
-      if (/^\d+$/.test(val)) return Math.min(MAX_DURATION_SEC, Number(val));
+      if (/^\d+$/.test(val)) return Number(val);
       const m = val.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/i);
       if (!m) return 0;
-      return Math.min(MAX_DURATION_SEC, (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0));
+      return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
     }
 
     function parseYouTubeUrl(input) {
@@ -883,7 +901,8 @@
 
     function parseSrtOrTextTranscript(text, startSec, endSec) {
       const raw = String(text || '').trim();
-      const totalDur = Math.max(30, Math.min(MAX_DURATION_SEC, endSec - startSec));
+      const hasEnd = Number.isFinite(endSec) && endSec > startSec;
+      const totalDur = hasEnd ? Math.max(30, endSec - startSec) : 600;
       if (!raw) {
         // Generate clickable 30-second chapter placeholders
         const list = [];
@@ -915,12 +934,12 @@
             items.push({ start: s, end: Math.max(s + 1, e), en: textLines, ko: '' });
           }
         });
-        if (items.length) return items;
+        if (items.length) return items.filter(x => x.end > startSec && (!hasEnd || x.start < endSec));
       }
 
       // Plain lines or "English | Korean"
       const lines = raw.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
-      const step = totalDur / Math.max(1, lines.length);
+      const step = hasEnd ? totalDur / Math.max(1, lines.length) : 4;
       return lines.map((line, i) => {
         const [enPart, koPart] = line.split('|').map(x => (x || '').trim());
         const s = Math.floor(startSec + i * step);
@@ -994,9 +1013,11 @@
           if (!en) { lastErr = '이 영상에는 영어 자막이 없습니다.'; continue; }
           const capRes = await fetchWithTimeout(base + en.url, 15000);
           if (!capRes.ok) { lastErr = `자막을 내려받지 못했습니다 (${capRes.status})`; continue; }
-          let sentences = parseVttCaptions(await capRes.text())
-            .filter(x => x.end > rangeStart && x.start < rangeEnd);
-          if (!sentences.length) { lastErr = '선택한 구간 안에 영어 자막이 없습니다. 종료 시간을 늘려 보세요.'; continue; }
+          const allSentences = parseVttCaptions(await capRes.text());
+          const durationSec = allSentences.reduce((m, x) => Math.max(m, x.end || 0), 0);
+          let sentences = allSentences
+            .filter(x => x.end > rangeStart && (!Number.isFinite(rangeEnd) || x.start < rangeEnd));
+          if (!sentences.length) { lastErr = '선택한 구간 안에 영어 자막이 없습니다.'; continue; }
           // Korean track, if the video has one, aligned by time overlap.
           const ko = caps.find(c => String(c.languageCode || '').toLowerCase().startsWith('ko') && !isAuto(c))
                   || caps.find(c => String(c.languageCode || '').toLowerCase().startsWith('ko'));
@@ -1012,7 +1033,7 @@
               }
             } catch (e) { /* Korean is optional */ }
           }
-          return { sentences, label: en.label || 'English' };
+          return { sentences, label: en.label || 'English', durationSec };
         } catch (e) {
           lastErr = '자막 서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.';
         }
@@ -1033,23 +1054,46 @@
         lesson.sentences.every(x => /^\[.*\] Listen & tap/.test(x.en || ''));
     }
 
+    const fullRangeTriedIds = new Set();
     async function maybeFetchCaptionsForCurrent() {
       const l = currentLesson();
-      if (!l || l.sourceType !== 'youtube' || !l.youtubeId) return;
-      if (l.captionFetchTried || !isPlaceholderSentences(l)) return;
-      l.captionFetchTried = true;
+      if (!l || (l.sourceType !== 'youtube' && l.sourceType !== 'extsync') || !l.youtubeId) return;
+      const start = l.rangeStart || 0;
+      const needsCaptions = isPlaceholderSentences(l);
+      // Legacy lessons were cut at the old 10:00 default (or the old 60:00 cap)
+      // without the user choosing that end. Expand those to the full video.
+      const legacyTruncated = !l.rangeExplicit && !l.fullRangeChecked &&
+        Number.isFinite(l.rangeEnd) && [600, 3600].includes(Math.round(l.rangeEnd - start));
+      if (!needsCaptions && !legacyTruncated) return;
+      if (fullRangeTriedIds.has(l.id)) return;
+      fullRangeTriedIds.add(l.id);
+      const explicitEnd = lessonExplicitEnd(l);
       try {
-        const { sentences, label } = await fetchYouTubeCaptions(l.youtubeId, l.rangeStart || 0, l.rangeEnd || MAX_DURATION_SEC);
-        l.sentences = sentences;
+        const { sentences, label, durationSec } = await fetchYouTubeCaptions(l.youtubeId, start, explicitEnd);
+        if (needsCaptions || sentences.length > (l.sentences || []).length) {
+          l.sentences = sentences;
+          state.currentSentenceIdx = Math.max(0, Math.min(state.currentSentenceIdx, sentences.length - 1));
+          state.chunkPage = Math.floor(state.currentSentenceIdx / 20);
+        }
+        if (!explicitEnd) {
+          if (durationSec) l.durationSec = Math.max(l.durationSec || 0, durationSec);
+          l.rangeEnd = Math.max(l.rangeEnd || 0, durationSec || 0, lessonLastSentenceEnd(l)) || null;
+          l.fullRangeChecked = true;
+        }
         l.captionNote = '';
+        l.captionFetchTried = true;
         l.sourceLabel = `YouTube · ${label} 자막`;
-        state.currentSentenceIdx = 0;
         saveCustomLessons();
         renderAll();
-        showToast(`자막 ${sentences.length}문장을 자동으로 가져왔습니다.`);
+        updateScrubber(Math.max(0, (state.lastKnownTime || start) - start), Math.max(1, lessonRangeEnd(l) - start));
+        showToast(legacyTruncated && !needsCaptions
+          ? `전체 길이 자막 ${l.sentences.length}문장으로 늘렸습니다.`
+          : `자막 ${l.sentences.length}문장을 자동으로 가져왔습니다.`);
       } catch (e) {
-        l.captionNote = `자동자막을 가져오지 못했습니다: ${e.message} 아래 자막 칸에 SRT/텍스트를 붙여넣어 추가할 수도 있습니다.`;
-        renderSubtitles();
+        if (needsCaptions) {
+          l.captionNote = `자동자막을 가져오지 못했습니다: ${e.message} 아래 자막 칸에 SRT/텍스트를 붙여넣어 추가할 수도 있습니다.`;
+          renderSubtitles();
+        }
       }
     }
 
@@ -1129,15 +1173,15 @@
       document.getElementById('stage-mode-badge').textContent = l.sourceLabel || '내장 음성';
 
       const rStart = l.rangeStart || 0;
-      const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || 60);
-      const dur = Math.max(1, rEnd - rStart);
+      const dur = Math.max(1, lessonRangeEnd(l) - rStart);
       updateScrubber(0, dur);
 
       if (l.sourceType === 'youtube' && l.youtubeId) {
-        mountYouTubeEngine(l.youtubeId, rStart, rEnd);
+        mountYouTubeEngine(l.youtubeId, rStart, lessonExplicitEnd(l));
         maybeFetchCaptionsForCurrent();
       } else if (l.sourceType === 'extsync' && l.youtubeId) {
         mountExtSyncEngine(l.youtubeId, rStart);
+        maybeFetchCaptionsForCurrent();
       } else if ((l.sourceType === 'direct' || l.sourceType === 'local') && l.mediaUrl) {
         mountNativeEngine(l.mediaUrl, !!l.isAudio, l.title, rStart);
       } else {
@@ -1189,8 +1233,7 @@
           return;
         }
         const rStart = l.rangeStart || 0;
-        const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || (rStart + 60));
-        updateScrubber(Math.max(0, t - rStart), Math.max(1, rEnd - rStart));
+        updateScrubber(Math.max(0, t - rStart), Math.max(1, lessonRangeEnd(l) - rStart));
         // Pin / repeat: loop the current sentence
         const s = currentSentence();
         if ((state.isPinned || state.repeatMode > 0) && s && t >= (s.end || 0) && t < (s.end || 0) + 2) {
@@ -1213,7 +1256,7 @@
       const fallbackEmbed = () => {
         const domain = state.useNoCookie ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
         const params = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1', autoplay: '1', start: String(Math.floor(startSec || 0)) });
-        if (endSec > startSec && endSec <= startSec + MAX_DURATION_SEC) params.set('end', String(Math.floor(endSec)));
+        if (Number.isFinite(endSec) && endSec > startSec) params.set('end', String(Math.floor(endSec)));
         if (isValidHttpOrigin()) params.set('origin', window.location.origin);
         host.innerHTML = `<iframe class="w-full h-full border-0" src="${domain}/embed/${encodeURIComponent(videoId)}?${params.toString()}" title="YouTube video player" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
       };
@@ -1222,7 +1265,7 @@
         const l = currentLesson();
         if (l.sourceType !== 'youtube' || l.youtubeId !== videoId) return;
         const playerVars = { rel: 0, modestbranding: 1, playsinline: 1, autoplay: 1, start: Math.floor(startSec || 0) };
-        if (endSec > startSec && endSec <= startSec + MAX_DURATION_SEC) playerVars.end = Math.floor(endSec);
+        if (Number.isFinite(endSec) && endSec > startSec) playerVars.end = Math.floor(endSec);
         if (isValidHttpOrigin()) playerVars.origin = window.location.origin;
         state.ytPlayer = new YT.Player('yt-player', {
           width: '100%', height: '100%', videoId,
@@ -1231,6 +1274,18 @@
           events: {
             onReady: (e) => {
               state.ytPlayerReady = true;
+              try {
+                const dur = Number(e.target.getDuration() || 0);
+                const cur = currentLesson();
+                if (dur > 0 && cur.youtubeId === videoId) {
+                  const changed = Math.abs((cur.durationSec || 0) - dur) > 1;
+                  cur.durationSec = dur;
+                  if (!lessonExplicitEnd(cur)) cur.rangeEnd = Math.max(cur.rangeEnd || 0, dur);
+                  if (changed) saveCustomLessons();
+                  updateScrubber(Math.max(0, (state.lastKnownTime || startSec || 0) - (cur.rangeStart || 0)),
+                    Math.max(1, lessonRangeEnd(cur) - (cur.rangeStart || 0)));
+                }
+              } catch (err) {}
               try { e.target.setPlaybackRate(state.speed); } catch (err) {}
               if (state.ytPendingSeek !== null) {
                 try { e.target.seekTo(state.ytPendingSeek, true); e.target.playVideo(); } catch (err) {}
@@ -1267,7 +1322,7 @@
     function updateExtSyncUI() {
       const l = currentLesson();
       const rStart = l.rangeStart || 0;
-      const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || MAX_DURATION_SEC);
+      const rEnd = lessonRangeEnd(l);
       const rel = Math.max(0, state.extSyncTime - rStart);
       const dur = Math.max(1, rEnd - rStart);
       document.getElementById('extsync-clock').textContent = formatTime(state.extSyncTime);
@@ -1281,7 +1336,7 @@
       state.isPlaying = true;
       updatePlayIcons();
       const l = currentLesson();
-      const rEnd = Math.min((l.rangeStart || 0) + MAX_DURATION_SEC, l.rangeEnd || MAX_DURATION_SEC);
+      const rEnd = lessonRangeEnd(l);
       state.extSyncTimer = setInterval(() => {
         if (!state.isPlaying) { clearInterval(state.extSyncTimer); return; }
         state.extSyncTime += 0.25 * state.speed;
@@ -1311,7 +1366,8 @@
         a.playbackRate = state.speed;
         a.ontimeupdate = () => {
           const l = currentLesson();
-          updateScrubber(Math.max(0, a.currentTime - (l.rangeStart || 0)), a.duration || (l.rangeEnd || 60));
+          if (a.duration) { l.durationSec = a.duration; if (!lessonExplicitEnd(l)) l.rangeEnd = Math.max(l.rangeEnd || 0, a.duration); }
+          updateScrubber(Math.max(0, a.currentTime - (l.rangeStart || 0)), Math.max(1, lessonRangeEnd(l) - (l.rangeStart || 0)));
           detectSeekAndSync(a.currentTime);
         };
       } else {
@@ -1322,7 +1378,8 @@
         v.playbackRate = state.speed;
         v.ontimeupdate = () => {
           const l = currentLesson();
-          updateScrubber(Math.max(0, v.currentTime - (l.rangeStart || 0)), v.duration || (l.rangeEnd || 60));
+          if (v.duration) { l.durationSec = v.duration; if (!lessonExplicitEnd(l)) l.rangeEnd = Math.max(l.rangeEnd || 0, v.duration); }
+          updateScrubber(Math.max(0, v.currentTime - (l.rangeStart || 0)), Math.max(1, lessonRangeEnd(l) - (l.rangeStart || 0)));
           detectSeekAndSync(v.currentTime);
         };
       }
@@ -1380,7 +1437,7 @@
       state.isPlaying = true;
       updatePlayIcons();
       updateTtsLiveCaption();
-      updateScrubber(s.start - (l.rangeStart || 0), (l.rangeEnd || 60) - (l.rangeStart || 0));
+      updateScrubber(s.start - (l.rangeStart || 0), Math.max(1, lessonRangeEnd(l) - (l.rangeStart || 0)));
 
       speakText(s.en, () => {
         if (!state.isPlaying) return;
@@ -1475,7 +1532,7 @@
 
     function updateScrubber(relSec, totalSec) {
       const scrub = document.getElementById('timeline-scrubber');
-      const tot = Math.max(1, Math.min(MAX_DURATION_SEC, totalSec || 60));
+      const tot = Math.max(1, Number.isFinite(totalSec) && totalSec > 0 ? totalSec : 60);
       scrub.max = String(tot);
       scrub.value = String(Math.max(0, Math.min(tot, relSec || 0)));
       document.getElementById('time-current').textContent = formatTime(relSec || 0);
@@ -1554,7 +1611,7 @@
 
     function getChunkInfo() {
       const l = currentLesson();
-      const dur = (l.rangeEnd || 60) - (l.rangeStart || 0);
+      const dur = lessonRangeEnd(l) - (l.rangeStart || 0);
       const useChunks = dur >= CHUNK_SEC || l.sentences.length > 40;
       if (!useChunks) return { useChunks: false, items: l.sentences.map((s, idx) => ({ s, idx })), totalPages: 1 };
       const pageSize = 20;
@@ -1578,7 +1635,7 @@
       if (useChunks) {
         chipBar.classList.remove('hidden');
         pager.classList.remove('hidden');
-        const dur = Math.min(MAX_DURATION_SEC, (l.rangeEnd || 60) - (l.rangeStart || 0));
+        const dur = lessonRangeEnd(l) - (l.rangeStart || 0);
         const chipCount = Math.ceil(dur / CHUNK_SEC);
         chipBar.innerHTML = '';
         for (let i = 0; i < chipCount; i++) {
@@ -1588,7 +1645,8 @@
           btn.textContent = `${i * 10}~${(i + 1) * 10}분`;
           btn.onclick = () => {
             const targetTime = (l.rangeStart || 0) + i * CHUNK_SEC;
-            const targetIdx = Math.max(0, l.sentences.findIndex(x => x.start >= targetTime));
+            const foundIdx = l.sentences.findIndex(x => x.start >= targetTime);
+            const targetIdx = foundIdx === -1 ? Math.max(0, l.sentences.length - 1) : foundIdx;
             state.currentSentenceIdx = targetIdx;
             state.chunkPage = Math.floor(targetIdx / 20);
             renderSubtitles();
@@ -1877,7 +1935,7 @@
         const badge = l.needsReselect ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">재선택 필요</span>' : '';
         info.innerHTML = `
           <div class="text-xs font-extrabold text-[#1f2937] truncate">${l.title}${badge}</div>
-          <div class="text-[11px] text-[#64748b] mt-0.5">${l.sourceLabel || '내장 음성'} · ${l.sentences.length}문장 · ${formatTime((l.rangeEnd || 60) - (l.rangeStart || 0))}</div>
+          <div class="text-[11px] text-[#64748b] mt-0.5">${l.sourceLabel || '내장 음성'} · ${l.sentences.length}문장 · ${formatTime(Math.max(0, lessonRangeEnd(l) - (l.rangeStart || 0)))}</div>
         `;
         info.onclick = () => {
           state.currentLessonIdx = idx;
@@ -2000,9 +2058,9 @@
 
       const updateRangeLabel = () => {
         const s = parseTimeInput(startInp.value);
-        let e = parseTimeInput(endInp.value);
-        if (e <= s) e = Math.min(MAX_DURATION_SEC, s + 60);
-        rangeTot.textContent = `총 ${formatTime(Math.min(MAX_DURATION_SEC, e - s))}`;
+        if (!endInp.value.trim()) { rangeTot.textContent = '끝까지'; return; }
+        const e = parseTimeInput(endInp.value);
+        rangeTot.textContent = e > s ? `총 ${formatTime(e - s)}` : '종료 확인';
       };
       startInp.oninput = updateRangeLabel;
       endInp.oninput = updateRangeLabel;
@@ -2010,7 +2068,7 @@
       ytInput.oninput = () => {
         const parsed = parseYouTubeUrl(ytInput.value);
         if (parsed.id) {
-          ytHint.textContent = `인식됨: ID ${parsed.id} · 추가하면 영상과 영어 자동자막을 바로 가져옵니다.`;
+          ytHint.textContent = `인식됨: ID ${parsed.id} · 추가하면 영상 전체 길이의 영어 자동자막을 바로 가져옵니다.`;
           ytHint.className = 'af-yt-hint text-[11px] text-emerald-700 font-bold';
           if (parsed.start > 0) startInp.value = formatTime(parsed.start);
           if (parsed.end > parsed.start) endInp.value = formatTime(parsed.end);
@@ -2045,9 +2103,14 @@
       form.querySelector('.af-submit-btn').onclick = async (ev) => {
         const submitBtn = ev.currentTarget;
         const rStart = parseTimeInput(startInp.value);
-        let rEnd = parseTimeInput(endInp.value);
-        if (rEnd <= rStart) rEnd = Math.min(MAX_DURATION_SEC, rStart + 600);
-        rEnd = Math.min(rStart + MAX_DURATION_SEC, rEnd);
+        // Empty end = full video length. Only a typed end time cuts the range.
+        const rangeExplicit = !!endInp.value.trim();
+        let rEnd = rangeExplicit ? parseTimeInput(endInp.value) : null;
+        if (rangeExplicit && rEnd <= rStart) {
+          showToast('종료 시간은 시작 시간보다 뒤로 입력해 주세요. 비우면 끝까지 가져옵니다.');
+          return;
+        }
+        let durationSec = 0;
 
         let sentences = parseSrtOrTextTranscript(trInp.value, rStart, rEnd);
         let captionNote = '';
@@ -2072,6 +2135,8 @@
               ]);
               sentences = cap.sentences;
               captionLabel = cap.label;
+              durationSec = cap.durationSec || 0;
+              if (!rangeExplicit) rEnd = Math.max(durationSec, lessonLastSentenceEnd({ sentences })) || null;
               fetchedTitle = title;
             } catch (e) {
               captionNote = `자동자막을 가져오지 못했습니다: ${e.message} 자막 칸에 SRT/텍스트를 붙여넣어 다시 추가할 수도 있습니다.`;
@@ -2089,8 +2154,11 @@
             youtubeId: parsed.id,
             rangeStart: rStart,
             rangeEnd: rEnd,
+            rangeExplicit,
+            fullRangeChecked: !rangeExplicit && !!captionLabel,
+            durationSec: durationSec || undefined,
             captionNote,
-            captionFetchTried: true,
+            captionFetchTried: !captionNote,
             sentences
           };
         } else if (srcMode === 'direct') {
@@ -2110,6 +2178,7 @@
             isAudio,
             rangeStart: rStart,
             rangeEnd: rEnd,
+            rangeExplicit,
             sentences
           };
         } else {
@@ -2129,6 +2198,7 @@
             isAudio,
             rangeStart: rStart,
             rangeEnd: rEnd,
+            rangeExplicit,
             sentences
           };
         }
@@ -2375,7 +2445,7 @@
         state.useNoCookie = !state.useNoCookie;
         const l = currentLesson();
         if (l.sourceType === 'youtube' && l.youtubeId) {
-          mountYouTubeEngine(l.youtubeId, l.rangeStart || 0, l.rangeEnd || MAX_DURATION_SEC);
+          mountYouTubeEngine(l.youtubeId, l.rangeStart || 0, lessonExplicitEnd(l));
         }
         showToast(state.useNoCookie ? 'youtube-nocookie.com 으로 전환했습니다.' : 'youtube.com 으로 전환했습니다.');
       };
@@ -2415,7 +2485,7 @@
           const d = Number(btn.dataset.nudge || 0);
           const l = currentLesson();
           const rStart = l.rangeStart || 0;
-          const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || MAX_DURATION_SEC);
+          const rEnd = lessonRangeEnd(l);
           state.extSyncTime = Math.max(rStart, Math.min(rEnd, state.extSyncTime + d));
           updateExtSyncUI();
         };
