@@ -255,7 +255,7 @@
             <button type="button" id="btn-font-down" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]">A-</button>
             <button type="button" id="btn-font-up" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]">A+</button>
             <button type="button" id="toggle-autoscroll" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0b62f5] text-white transition">자동 스크롤 ON</button>
-            <span id="app-version" class="px-2 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">v5 전체자막</span>
+            <span id="app-version" class="px-2 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">v6 중복정리</span>
             <button type="button" id="btn-jump-active" class="ml-auto px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white border border-[#e2dbd0] text-[#475569]">현재 위치로</button>
           </div>
           <!-- 10-minute chunk jump chips (auto shown when duration >= 10m or lines > 40) -->
@@ -935,7 +935,7 @@
             items.push({ start: s, end: Math.max(s + 1, e), en: textLines, ko: '' });
           }
         });
-        if (items.length) return items.filter(x => x.end > startSec && (!hasEnd || x.start < endSec));
+        if (items.length) return dedupeCaptionItems(items).filter(x => x.end > startSec && (!hasEnd || x.start < endSec));
       }
 
       // Plain lines or "English | Korean"
@@ -974,6 +974,125 @@
       return ta.value.replace(/\s+/g, ' ').trim();
     }
 
+
+    // ---- Rolling auto-caption de-duplication (v6) ----
+    // YouTube auto captions are "rolling": each cue repeats the tail of the
+    // previous cue ("line A line B" -> "line B line C") or grows word by word
+    // ("I think" -> "I think we" -> ...). Merge those cues back into single
+    // sentences so each sentence is shown once. Works for English and Korean
+    // (space-separated tokens). Auto-scroll behaviour is untouched.
+    function captionWords(text) {
+      return String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    }
+    function normCaptionWord(w) {
+      return String(w || '').toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+    }
+    function normCaptionWords(words) { return words.map(normCaptionWord); }
+    function isWordPrefix(a, b) { // a is a prefix of b (normalized arrays)
+      if (a.length > b.length) return false;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+    function isWordSubsequence(needle, hay) { // needle appears contiguously in hay
+      if (!needle.length || needle.length > hay.length) return false;
+      for (let i = 0; i + needle.length <= hay.length; i++) {
+        let ok = true;
+        for (let j = 0; j < needle.length; j++) if (hay[i + j] !== needle[j]) { ok = false; break; }
+        if (ok) return true;
+      }
+      return false;
+    }
+    function suffixPrefixOverlap(a, b) { // longest suffix of a == prefix of b
+      const maxK = Math.min(a.length, b.length);
+      for (let k = maxK; k >= 2; k--) {
+        let ok = true;
+        for (let j = 0; j < k; j++) if (a[a.length - k + j] !== b[j]) { ok = false; break; }
+        if (ok) return k;
+      }
+      return 0;
+    }
+    // Returns merged word array if cur continues prev (growth/overlap/contained),
+    // or null when cur is a genuinely new line.
+    function mergeCaptionWords(prevWords, curWords) {
+      const a = normCaptionWords(prevWords), b = normCaptionWords(curWords);
+      if (!a.length) return curWords.slice();
+      if (!b.length) return prevWords.slice();
+      if (isWordSubsequence(b, a)) return prevWords.slice();       // cur already shown
+      if (isWordPrefix(a, b)) return curWords.slice();             // word-by-word growth
+      const k = suffixPrefixOverlap(a, b);                          // rolling window
+      if (k >= 2) return prevWords.concat(curWords.slice(k));
+      return null;
+    }
+    function splitCaptionSegment(seg) {
+      const text = String(seg.en || '').replace(/\s+/g, ' ').trim();
+      if (!text) return [];
+      let chunks = (text.match(/[^.!?…]+[.!?…]+["'”’)\]]*\s*|[^.!?…]+$/g) || [text])
+        .map(x => x.trim()).filter(Boolean);
+      // Very long chunks (no punctuation) -> ~14-word pieces for shadowing.
+      const pieces = [];
+      chunks.forEach(c => {
+        const w = captionWords(c);
+        if (w.length <= 24) { pieces.push(c); return; }
+        for (let i = 0; i < w.length; i += 14) pieces.push(w.slice(i, i + 14).join(' '));
+      });
+      const totalWords = Math.max(1, captionWords(text).length);
+      const dur = Math.max(0.5, (seg.end || seg.start + 1) - seg.start);
+      let used = 0;
+      return pieces.map((piece, i) => {
+        const w = captionWords(piece).length;
+        const start = seg.start + dur * (used / totalWords);
+        used += w;
+        const end = i === pieces.length - 1 ? Math.max(start + 0.5, seg.end)
+                                            : seg.start + dur * (used / totalWords);
+        return { start, end: Math.max(start + 0.5, end), en: piece, ko: '' };
+      });
+    }
+    function dedupeCaptionItems(items) {
+      const sorted = (items || []).slice()
+        .filter(x => x && String(x.en || '').trim())
+        .sort((x, y) => x.start - y.start);
+      const segments = [];
+      let seg = null;
+      const flush = () => { if (seg) { segments.push(seg); seg = null; } };
+      sorted.forEach(item => {
+        const words = captionWords(item.en);
+        if (!words.length) return;
+        if (seg && item.start - seg.end > 3) flush(); // real pause -> new segment
+        if (!seg) {
+          // Strip overlap against the just-flushed segment (length flush case).
+          const prev = segments[segments.length - 1];
+          let startWords = words;
+          if (prev && item.start - prev.end <= 3) {
+            const merged = mergeCaptionWords(captionWords(prev.en), words);
+            if (merged && merged.length <= captionWords(prev.en).length) {
+              prev.end = Math.max(prev.end, item.end); return; // fully duplicate
+            }
+            if (merged) startWords = merged.slice(captionWords(prev.en).length);
+          }
+          if (!startWords.length) return;
+          seg = { start: item.start, end: Math.max(item.start + 0.5, item.end), en: startWords.join(' ') };
+          return;
+        }
+        const segWords = captionWords(seg.en);
+        const merged = mergeCaptionWords(segWords, words);
+        if (merged === null) {
+          flush();
+          seg = { start: item.start, end: Math.max(item.start + 0.5, item.end), en: words.join(' ') };
+          return;
+        }
+        seg.en = merged.join(' ');
+        seg.end = Math.max(seg.end, item.end);
+        // Keep segments bounded so timing stays accurate on long rolling runs.
+        if (merged.length >= 30 && /[.!?…]["'”’)\]]*$/.test(seg.en)) flush();
+        else if (merged.length >= 42) flush();
+      });
+      flush();
+      const out = [];
+      segments.forEach(sg => splitCaptionSegment(sg).forEach(x => out.push(x)));
+      return out;
+    }
+    // ---- end de-duplication ----
+
     function parseVttCaptions(vtt) {
       const items = [];
       String(vtt || '').replace(/\r/g, '').split(/\n\s*\n/).forEach(block => {
@@ -989,7 +1108,7 @@
         if (prev && prev.en === text) { prev.end = Math.max(prev.end, end); return; }
         items.push({ start, end: Math.max(start + 1, end), en: text, ko: '' });
       });
-      return items;
+      return dedupeCaptionItems(items);
     }
 
     async function fetchWithTimeout(url, ms) {
@@ -1027,9 +1146,13 @@
               const koRes = await fetchWithTimeout(base + ko.url, 12000);
               if (koRes.ok) {
                 const koItems = parseVttCaptions(await koRes.text());
-                sentences.forEach(sent => {
-                  const hit = koItems.find(k => k.start < sent.end && k.end > sent.start);
-                  if (hit) sent.ko = hit.en;
+                koItems.forEach(k => {
+                  let best = null, bestOverlap = 0;
+                  sentences.forEach(sent => {
+                    const ov = Math.min(k.end, sent.end) - Math.max(k.start, sent.start);
+                    if (ov > bestOverlap) { bestOverlap = ov; best = sent; }
+                  });
+                  if (best) best.ko = best.ko ? best.ko + ' ' + k.en : k.en;
                 });
               }
             } catch (e) { /* Korean is optional */ }
@@ -1055,7 +1178,7 @@
         lesson.sentences.every(x => /^\[.*\] Listen & tap/.test(x.en || ''));
     }
 
-    const APP_VERSION = 'v5 전체자막';
+    const APP_VERSION = 'v6 중복정리';
     const fullRangeTriedIds = new Set();
     async function maybeFetchCaptionsForCurrent(force) {
       const l = currentLesson();
@@ -1076,7 +1199,7 @@
       try {
         const { sentences, label, durationSec } = await fetchYouTubeCaptions(l.youtubeId, start, explicitEnd);
         const newLast = sentences.reduce((m, x) => Math.max(m, x.end || 0), 0);
-        if (isPlaceholderSentences(l) || sentences.length > prevCount || newLast > prevLast + 5) {
+        if (true) { // v6: always replace so stored duplicated captions are cleaned
           const curTime = state.lastKnownTime || (currentSentence().start || start);
           l.sentences = sentences;
           const idx = sentences.findIndex(x => curTime >= x.start && curTime < x.end);
