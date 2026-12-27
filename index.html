@@ -254,6 +254,7 @@
             <button type="button" id="toggle-hl" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#cde982] text-[#1f2937] transition">형광펜 ON</button>
             <button type="button" id="btn-font-down" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]">A-</button>
             <button type="button" id="btn-font-up" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]">A+</button>
+            <button type="button" id="toggle-autoscroll" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0b62f5] text-white transition">자동 스크롤 ON</button>
             <button type="button" id="btn-jump-active" class="ml-auto px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white border border-[#e2dbd0] text-[#475569]">현재 위치로</button>
           </div>
           <!-- 10-minute chunk jump chips (auto shown when duration >= 10m or lines > 40) -->
@@ -767,6 +768,13 @@
       speed: 1.0,
       spokenWordIdx: -1,
       useNoCookie: false,
+      autoScroll: true,
+      ytPlayer: null,
+      ytPlayerReady: false,
+      ytPollTimer: null,
+      ytPendingSeek: null,
+      programmaticScrollUntil: 0,
+      lastManualScrollAt: 0,
       // timers
       wordTimer: null,
       extSyncTimer: null,
@@ -1093,6 +1101,7 @@
         document.getElementById(id).classList.toggle('hidden', id !== engineId);
       });
       const isYt = engineId === 'engine-youtube';
+      if (!isYt && typeof destroyYouTubePlayer === 'function') destroyYouTubePlayer();
       document.getElementById('yt-helper-bar').classList.toggle('hidden', !isYt);
       document.getElementById('report-yt-domain-box').classList.toggle('hidden', !isYt && currentLesson().sourceType !== 'youtube');
     }
@@ -1101,9 +1110,11 @@
       state.isPlaying = false;
       clearInterval(state.wordTimer);
       clearInterval(state.extSyncTimer);
+      clearInterval(state.ytPollTimer);
       clearTimeout(state.countdownTimer);
       document.getElementById('shad-countdown-bar').classList.add('hidden');
       try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      try { if (state.ytPlayer && state.ytPlayerReady && state.ytPlayer.pauseVideo) state.ytPlayer.pauseVideo(); } catch (e) {}
       try { document.getElementById('native-video').pause(); } catch (e) {}
       try { document.getElementById('native-audio').pause(); } catch (e) {}
       updatePlayIcons();
@@ -1134,29 +1145,103 @@
       }
     }
 
+    let ytApiPromise = null;
+    function loadYouTubeApi() {
+      if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+      if (ytApiPromise) return ytApiPromise;
+      ytApiPromise = new Promise((resolve, reject) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { if (prev) prev(); resolve(window.YT); };
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.onerror = () => reject(new Error('YouTube API load failed'));
+        document.head.appendChild(tag);
+        setTimeout(() => { if (!(window.YT && window.YT.Player)) reject(new Error('YouTube API timeout')); }, 8000);
+      });
+      return ytApiPromise;
+    }
+
+    function destroyYouTubePlayer() {
+      clearInterval(state.ytPollTimer);
+      try { if (state.ytPlayer && state.ytPlayer.destroy) state.ytPlayer.destroy(); } catch (e) {}
+      state.ytPlayer = null;
+      state.ytPlayerReady = false;
+      state.ytPendingSeek = null;
+    }
+
+    function startYouTubePolling() {
+      clearInterval(state.ytPollTimer);
+      state.ytPollTimer = setInterval(() => {
+        const l = currentLesson();
+        if (!state.ytPlayer || !state.ytPlayerReady || l.sourceType !== 'youtube') return;
+        let t = 0;
+        try { t = Number(state.ytPlayer.getCurrentTime() || 0); } catch (e) { return; }
+        const rStart = l.rangeStart || 0;
+        const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || (rStart + 60));
+        updateScrubber(Math.max(0, t - rStart), Math.max(1, rEnd - rStart));
+        // Pin / repeat: loop the current sentence
+        const s = currentSentence();
+        if ((state.isPinned || state.repeatMode > 0) && s && t >= (s.end || 0) && t < (s.end || 0) + 2) {
+          if (state.repeatMode === 2 && !state.isPinned) {
+            state.repeatCounter += 1;
+            if (state.repeatCounter >= 3) { state.repeatCounter = 0; syncActiveSentenceByTime(t); return; }
+          }
+          try { state.ytPlayer.seekTo(s.start || 0, true); } catch (e) {}
+          return;
+        }
+        syncActiveSentenceByTime(t);
+      }, 250);
+    }
+
     function mountYouTubeEngine(videoId, startSec, endSec) {
       showEngineLayer('engine-youtube');
+      destroyYouTubePlayer();
       const host = document.getElementById('yt-iframe-host');
-      const domain = state.useNoCookie ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
-      const params = new URLSearchParams({
-        rel: '0',
-        modestbranding: '1',
-        playsinline: '1',
-        autoplay: '1',
-        start: String(Math.floor(startSec || 0))
-      });
-      if (endSec > startSec && endSec <= startSec + MAX_DURATION_SEC) {
-        params.set('end', String(Math.floor(endSec)));
+      host.innerHTML = '<div id="yt-player" class="w-full h-full"></div>';
+      const fallbackEmbed = () => {
+        const domain = state.useNoCookie ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
+        const params = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1', autoplay: '1', start: String(Math.floor(startSec || 0)) });
+        if (endSec > startSec && endSec <= startSec + MAX_DURATION_SEC) params.set('end', String(Math.floor(endSec)));
+        if (isValidHttpOrigin()) params.set('origin', window.location.origin);
+        host.innerHTML = `<iframe class="w-full h-full border-0" src="${domain}/embed/${encodeURIComponent(videoId)}?${params.toString()}" title="YouTube video player" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+      };
+      loadYouTubeApi().then(YT => {
+        // Lesson may have changed while API loaded
+        const l = currentLesson();
+        if (l.sourceType !== 'youtube' || l.youtubeId !== videoId) return;
+        const playerVars = { rel: 0, modestbranding: 1, playsinline: 1, autoplay: 1, start: Math.floor(startSec || 0) };
+        if (endSec > startSec && endSec <= startSec + MAX_DURATION_SEC) playerVars.end = Math.floor(endSec);
+        if (isValidHttpOrigin()) playerVars.origin = window.location.origin;
+        state.ytPlayer = new YT.Player('yt-player', {
+          width: '100%', height: '100%', videoId,
+          host: state.useNoCookie ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com',
+          playerVars,
+          events: {
+            onReady: (e) => {
+              state.ytPlayerReady = true;
+              try { e.target.setPlaybackRate(state.speed); } catch (err) {}
+              if (state.ytPendingSeek !== null) {
+                try { e.target.seekTo(state.ytPendingSeek, true); e.target.playVideo(); } catch (err) {}
+                state.ytPendingSeek = null;
+              }
+              startYouTubePolling();
+            },
+            onStateChange: (e) => {
+              if (e.data === YT.PlayerState.PLAYING) { state.isPlaying = true; updatePlayIcons(); startYouTubePolling(); }
+              else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) { state.isPlaying = false; updatePlayIcons(); }
+            },
+            onError: () => { /* keep embed; user can use external sync */ }
+          }
+        });
+      }).catch(fallbackEmbed);
+    }
+
+    function seekYouTubeTo(sec) {
+      if (state.ytPlayer && state.ytPlayerReady) {
+        try { state.ytPlayer.seekTo(sec, true); state.ytPlayer.playVideo(); state.isPlaying = true; updatePlayIcons(); startYouTubePolling(); return true; } catch (e) {}
       }
-      if (isValidHttpOrigin()) {
-        params.set('origin', window.location.origin);
-      }
-      host.innerHTML = `<iframe class="w-full h-full border-0"
-        src="${domain}/embed/${encodeURIComponent(videoId)}?${params.toString()}"
-        title="YouTube video player"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        allowfullscreen></iframe>`;
+      state.ytPendingSeek = sec;
+      return false;
     }
 
     function mountExtSyncEngine(videoId, startSec) {
@@ -1358,7 +1443,11 @@
           showToast('미디어 재생 버튼을 직접 눌러주세요.');
         }
       } else if (l.sourceType === 'youtube') {
-        showToast('YouTube 화면의 재생 버튼을 눌러 재생하세요.');
+        if (state.ytPlayer && state.ytPlayerReady) {
+          try { state.ytPlayer.playVideo(); state.isPlaying = true; updatePlayIcons(); startYouTubePolling(); } catch (e) { showToast('YouTube 화면의 재생 버튼을 눌러 재생하세요.'); }
+        } else {
+          showToast('YouTube 화면의 재생 버튼을 눌러 재생하세요.');
+        }
       } else {
         playCurrentTtsSentence();
       }
@@ -1384,14 +1473,38 @@
       document.getElementById('tts-live-caption-text').textContent = currentSentence().en || '';
     }
 
+    function scrollToActiveSentence(force) {
+      if (!force) {
+        if (!state.autoScroll || state.activeTab !== 'subtitles') return;
+        // Don't yank the screen while the user is reading/scrolling manually (8s grace)
+        if (Date.now() - state.lastManualScrollAt < 8000) return;
+      }
+      const card = document.getElementById(`sent-card-${state.currentSentenceIdx}`);
+      if (!card) return;
+      state.programmaticScrollUntil = Date.now() + 1500;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
     function syncActiveSentenceByTime(absTime) {
       if (state.isPinned) return;
       const l = currentLesson();
-      const idx = l.sentences.findIndex(s => absTime >= s.start && absTime < s.end);
+      if (!l.sentences || !l.sentences.length) return;
+      let idx = l.sentences.findIndex(s => absTime >= s.start && absTime < s.end);
+      if (idx === -1) {
+        // In a gap between sentences, keep the most recent sentence highlighted
+        for (let i = l.sentences.length - 1; i >= 0; i--) {
+          if (absTime >= l.sentences[i].start) { idx = i; break; }
+        }
+      }
       if (idx !== -1 && idx !== state.currentSentenceIdx) {
         state.currentSentenceIdx = idx;
+        const page = Math.floor(idx / 20);
+        if (page !== state.chunkPage) state.chunkPage = page;
         renderSubtitles();
+        if (state.activeTab === 'shadowing') renderShadowing();
+        updateSaveButtonUI();
         updateTtsLiveCaption();
+        scrollToActiveSentence(false);
       }
     }
 
@@ -1519,6 +1632,8 @@
               state.isPlaying = true;
               updatePlayIcons();
             } catch (e) {}
+          } else if (l.sourceType === 'youtube') {
+            seekYouTubeTo(s.start || 0);
           } else if (l.sourceType === 'tts') {
             playCurrentTtsSentence();
           }
@@ -2032,6 +2147,9 @@
         if (l.sourceType === 'direct' || l.sourceType === 'local') {
           try { getActiveNativeEl().playbackRate = state.speed; } catch (e) {}
         }
+        if (l.sourceType === 'youtube' && state.ytPlayer && state.ytPlayerReady) {
+          try { state.ytPlayer.setPlaybackRate(state.speed); } catch (e) {}
+        }
         showToast(`재생 속도: ${state.speed}x`);
       };
 
@@ -2043,6 +2161,9 @@
         if (l.sourceType === 'extsync') {
           state.extSyncTime = absT;
           updateExtSyncUI();
+        } else if (l.sourceType === 'youtube') {
+          seekYouTubeTo(absT);
+          document.getElementById('time-current').textContent = formatTime(rel);
         } else if (l.sourceType === 'direct' || l.sourceType === 'local') {
           try { getActiveNativeEl().currentTime = absT; } catch (err) {}
         } else {
@@ -2080,9 +2201,21 @@
       document.getElementById('btn-jump-active').onclick = () => {
         state.chunkPage = Math.floor(state.currentSentenceIdx / 20);
         renderSubtitles();
-        const card = document.getElementById(`sent-card-${state.currentSentenceIdx}`);
-        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        scrollToActiveSentence(true);
       };
+      document.getElementById('toggle-autoscroll').onclick = (e) => {
+        state.autoScroll = !state.autoScroll;
+        e.target.textContent = state.autoScroll ? '자동 스크롤 ON' : '자동 스크롤 OFF';
+        e.target.className = state.autoScroll
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0b62f5] text-white transition'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#64748b] transition';
+        if (state.autoScroll) { state.lastManualScrollAt = 0; scrollToActiveSentence(true); }
+        showToast(state.autoScroll ? '자동 스크롤을 켰습니다.' : '자동 스크롤을 껐습니다.');
+      };
+      document.getElementById('main-scroll').addEventListener('scroll', () => {
+        if (Date.now() < state.programmaticScrollUntil) { state.programmaticScrollUntil = Date.now() + 400; return; }
+        state.lastManualScrollAt = Date.now();
+      }, { passive: true });
       document.getElementById('btn-chunk-prev').onclick = () => { state.chunkPage = Math.max(0, state.chunkPage - 1); renderSubtitles(); };
       document.getElementById('btn-chunk-next').onclick = () => { state.chunkPage += 1; renderSubtitles(); };
 
