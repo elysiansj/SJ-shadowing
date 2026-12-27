@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>영어 쉐도잉 노트</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #faf7f2;
+      --card-white: #ffffff;
+      --text-main: #1f2937;
+      --text-muted: #64748b;
+      --accent-blue: #0b62f5;
+      --active-sky: #d9f2f7;
+      --hl-cyan: #8ce0e3;
+      --hl-lime: #cde982;
+      --hl-yellow: #f9e88d;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #ece6dc;
+      color: var(--text-main);
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    .font-en { font-family: 'Inter', 'Noto Sans KR', sans-serif; }
+
+    .app-shell {
+      width: 100%;
+      max-width: 560px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: var(--bg-cream);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 12px 40px rgba(31, 41, 55, 0.12);
+    }
+
+    @media (min-width: 600px) {
+      .app-shell {
+        border-left: 1px solid #e7dfd2;
+        border-right: 1px solid #e7dfd2;
+      }
+    }
+
+    /* Pastel highlighter underline / background */
+    .hl-word {
+      display: inline-block;
+      padding: 0 3px;
+      border-radius: 5px;
+      line-height: 1.38;
+      cursor: pointer;
+      transition: background-color 0.12s ease, transform 0.1s ease, box-shadow 0.12s ease;
+    }
+    .hl-word:hover { filter: brightness(0.96); }
+    .hl-word.hl-c0 { background-image: linear-gradient(transparent 54%, rgba(140, 224, 227, 0.75) 54%); }
+    .hl-word.hl-c1 { background-image: linear-gradient(transparent 54%, rgba(205, 233, 130, 0.78) 54%); }
+    .hl-word.hl-c2 { background-image: linear-gradient(transparent 54%, rgba(249, 232, 141, 0.85) 54%); }
+    .hl-word.no-hl { background-image: none; }
+
+    .hl-word.is-spoken-c0 { background-color: var(--hl-cyan) !important; background-image: none !important; box-shadow: 0 1px 4px rgba(14, 116, 144, 0.22); }
+    .hl-word.is-spoken-c1 { background-color: var(--hl-lime) !important; background-image: none !important; box-shadow: 0 1px 4px rgba(77, 124, 15, 0.22); }
+    .hl-word.is-spoken-c2 { background-color: var(--hl-yellow) !important; background-image: none !important; box-shadow: 0 1px 4px rgba(161, 98, 7, 0.22); }
+
+    /* Custom range slider */
+    input[type="range"].scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 9999px;
+      background: #dbe3ee;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(11, 98, 245, 0.4);
+      cursor: pointer;
+    }
+    input[type="range"].scrubber::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(11, 98, 245, 0.4);
+      cursor: pointer;
+    }
+
+    /* Hide scrollbars on horizontal chip rows */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Smooth bottom sheet animation */
+    .sheet-enter { animation: sheetUp 0.22s ease-out; }
+    @keyframes sheetUp {
+      from { transform: translateY(100%); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app">
+
+    <!-- ==================== 1. TOP 16:9 PLAYER STAGE ==================== -->
+    <div class="w-full bg-[#111827] relative shrink-0 select-none">
+      <!-- 16:9 aspect container -->
+      <div class="relative w-full aspect-video bg-[#111827] overflow-hidden" id="stage-container">
+
+        <!-- Top Overlay Bar -->
+        <div class="absolute top-0 left-0 right-0 z-20 flex items-center justify-between gap-2 px-3 py-2 bg-gradient-to-b from-black/80 via-black/45 to-transparent">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="shrink-0 w-7 h-7 rounded-full bg-sky-500/90 text-white text-[10px] font-extrabold flex items-center justify-center shadow">EN</span>
+            <div class="min-w-0">
+              <div id="stage-title" class="text-white text-xs font-bold truncate leading-tight">Some things just aren't worth the price...</div>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <span id="stage-mode-badge" class="inline-block px-1.5 py-0.5 rounded bg-white/20 text-white/95 text-[9px] font-semibold backdrop-blur-sm">내장 음성</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btn-open-add-modal" class="shrink-0 px-2.5 py-1.5 rounded-full bg-[#0b62f5] hover:bg-blue-600 active:scale-95 text-white text-[11px] font-bold shadow transition">
+            + 링크/파일
+          </button>
+        </div>
+
+        <!-- ENGINE 1: TTS Demo Atmospheric Backdrop -->
+        <div id="engine-tts" class="absolute inset-0 w-full h-full flex flex-col items-center justify-center text-center px-5"
+             style="background: radial-gradient(circle at 30% 25%, #334155 0%, #1e293b 48%, #0f172a 100%);">
+          <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(120deg, rgba(255,255,255,0.12) 0%, transparent 45%, rgba(140,224,227,0.18) 100%);"></div>
+          <p id="tts-backdrop-title" class="relative z-10 text-white/85 text-sm sm:text-base font-bold max-w-md leading-snug mb-3 drop-shadow">
+            Some things just aren't worth the price... (Epictetus)
+          </p>
+          <button type="button" id="btn-center-play" aria-label="재생 또는 일시정지"
+                  class="relative z-10 w-14 h-14 rounded-full bg-black/55 hover:bg-black/75 border border-white/30 text-white flex items-center justify-center shadow-lg transition active:scale-95">
+            <svg id="center-icon-play" class="w-7 h-7 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="center-icon-pause" class="w-7 h-7 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+          <div id="tts-live-caption" class="absolute bottom-2.5 left-3 right-3 z-10">
+            <span id="tts-live-caption-text" class="inline-block max-w-full px-3 py-1 rounded-md bg-black/70 text-white text-[11px] sm:text-xs font-medium leading-snug line-clamp-2">
+              When we look at other people's lives, it often seems like they're doing much better than us, in many ways.
+            </span>
+          </div>
+        </div>
+
+        <!-- ENGINE 2: YouTube Embed Iframe -->
+        <div id="engine-youtube" class="hidden absolute inset-0 w-full h-full bg-black">
+          <div id="yt-iframe-host" class="w-full h-full"></div>
+        </div>
+
+        <!-- ENGINE 3: External Window Sync Timer (Bypass Mode for Refused Embeds) -->
+        <div id="engine-extsync" class="hidden absolute inset-0 w-full h-full bg-[#0f172a] text-white overflow-hidden">
+          <img id="extsync-thumb" src="" alt="영상 썸네일" class="absolute inset-0 w-full h-full object-cover opacity-30" />
+          <div class="relative z-10 w-full h-full flex flex-col items-center justify-center px-3 pt-10 pb-2 text-center bg-gradient-to-t from-black/85 via-black/45 to-black/60">
+            <div class="text-[10px] font-bold text-sky-300 bg-sky-500/20 border border-sky-400/35 px-2.5 py-0.5 rounded-full mb-1">
+              외부 창 동기화 타이머 (최대 60:00)
+            </div>
+            <div id="extsync-clock" class="font-en text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums drop-shadow">
+              0:00
+            </div>
+            <div class="flex items-center justify-center gap-1.5 mt-2">
+              <button type="button" data-nudge="-5" class="ext-nudge px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold">-5s</button>
+              <button type="button" data-nudge="-1" class="ext-nudge px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold">-1s</button>
+              <button type="button" data-nudge="1" class="ext-nudge px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold">+1s</button>
+              <button type="button" data-nudge="5" class="ext-nudge px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold">+5s</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-1.5 mt-2.5">
+              <a id="extsync-open-link" href="#" target="_blank" rel="noopener noreferrer"
+                 class="px-3 py-1.5 rounded-lg bg-[#ff0033] hover:bg-red-600 text-white text-[11px] font-bold shadow transition">
+                YouTube 새 창으로 열기 (현재 시간부터)
+              </a>
+              <button type="button" id="btn-extsync-tip" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold">
+                분할 화면 팁
+              </button>
+            </div>
+            <div id="extsync-tip-panel" class="hidden mt-2 px-3 py-1.5 rounded-lg bg-black/85 border border-white/15 text-[10px] text-white/90 max-w-sm leading-relaxed">
+              <strong>모바일:</strong> 최근 앱 화면 → 앱 아이콘 → <b>분할 화면</b>으로 YouTube와 나란히 두고 타이머 재생을 누르세요.<br/>
+              <strong>PC:</strong> Win + ←/→ 로 브라우저 창을 양쪽에 배치하면 편리합니다.
+            </div>
+          </div>
+        </div>
+
+        <!-- ENGINE 4: Native Direct Video / Audio & Local File -->
+        <div id="engine-native" class="hidden absolute inset-0 w-full h-full bg-black flex items-center justify-center">
+          <video id="native-video" class="w-full h-full object-contain bg-black" playsinline controls></video>
+          <div id="native-audio-wrap" class="hidden absolute inset-0 w-full h-full flex flex-col items-center justify-center px-6 text-center bg-gradient-to-br from-slate-800 to-slate-950">
+            <div class="w-12 h-12 rounded-2xl bg-blue-500/20 border border-blue-400/35 flex items-center justify-center mb-2">
+              <svg class="w-6 h-6 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
+            </div>
+            <div id="native-audio-title" class="text-white text-sm font-bold truncate max-w-full mb-3">오디오 파일</div>
+            <audio id="native-audio" class="w-full max-w-sm" controls></audio>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact YouTube Control Bar (visible ONLY when a YouTube video is active) -->
+      <div id="yt-helper-bar" class="hidden flex items-center justify-between gap-2 px-3 py-1.5 bg-[#1e293b] text-white text-[11px] border-t border-white/10">
+        <button type="button" id="btn-yt-to-extsync" class="px-2.5 py-1 rounded-md bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-sky-200 font-bold truncate">
+          재생 거부됨? 외부 창 동기화로 전환
+        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-yt-toggle-domain" class="px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white/90 font-semibold">
+            nocookie 전환
+          </button>
+        </div>
+      </div>
+
+      <!-- Dismissible Environment Notice Banner (file:// / sandbox / srcdoc) -->
+      <div id="env-notice-banner" class="hidden bg-amber-50 border-b border-amber-200 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-900">
+        <div class="leading-snug min-w-0">
+          <span class="font-bold">안내:</span> 미리보기/로컬 환경에서는 YouTube 임베드가 거부될 수 있습니다.
+          <button type="button" id="btn-banner-extsync" class="underline font-bold text-blue-700 ml-1">외부 창 동기화</button>
+          ·
+          <button type="button" id="btn-banner-local" class="underline font-bold text-blue-700">내 기기 파일</button>
+        </div>
+        <button type="button" id="btn-banner-close" class="shrink-0 text-amber-700 font-bold px-1.5 py-0.5 rounded hover:bg-amber-100">닫기</button>
+      </div>
+    </div>
+
+    <!-- ==================== 2. STICKY 4 NAVIGATION TABS ==================== -->
+    <nav class="sticky top-0 z-30 bg-[#faf7f2]/95 backdrop-blur border-b border-[#e8e1d6] flex items-center justify-around px-2">
+      <button type="button" data-tab="subtitles" class="nav-tab flex-1 py-3 text-[15px] font-bold border-b-[3px] border-[#0b62f5] text-[#0b62f5] transition">자막</button>
+      <button type="button" data-tab="dictation" class="nav-tab flex-1 py-3 text-[15px] font-semibold border-b-[3px] border-transparent text-[#64748b] transition">받아쓰기</button>
+      <button type="button" data-tab="shadowing" class="nav-tab flex-1 py-3 text-[15px] font-semibold border-b-[3px] border-transparent text-[#64748b] transition">섀도잉</button>
+      <button type="button" data-tab="queue" class="nav-tab flex-1 py-3 text-[15px] font-semibold border-b-[3px] border-transparent text-[#64748b] transition">대기열</button>
+    </nav>
+
+    <!-- ==================== 3. MAIN SCROLLABLE CONTENT ==================== -->
+    <main class="flex-1 overflow-y-auto px-4 pt-4 pb-36" id="main-scroll">
+
+      <!-- TAB: 자막 (Subtitles) -->
+      <section id="panel-subtitles" class="space-y-3">
+        <div class="space-y-2">
+          <h1 id="sub-lesson-title" class="text-[19px] sm:text-[21px] font-extrabold text-[#1f2937] leading-snug tracking-tight">
+            Some things just aren't worth the price... (Epictetus)
+          </h1>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="toggle-ko" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0b62f5] text-white transition">해석 ON</button>
+            <button type="button" id="toggle-hl" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#cde982] text-[#1f2937] transition">형광펜 ON</button>
+            <button type="button" id="btn-font-down" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]">A-</button>
+            <button type="button" id="btn-font-up" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]">A+</button>
+            <button type="button" id="btn-jump-active" class="ml-auto px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white border border-[#e2dbd0] text-[#475569]">현재 위치로</button>
+          </div>
+          <!-- 10-minute chunk jump chips (auto shown when duration >= 10m or lines > 40) -->
+          <div id="chunk-jump-bar" class="hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1"></div>
+        </div>
+
+        <!-- Sentence List -->
+        <div id="subtitles-list" class="space-y-2.5 pt-1"></div>
+
+        <!-- Chunk pagination controls -->
+        <div id="chunk-pager" class="hidden flex items-center justify-between pt-2 text-xs font-semibold text-[#475569]">
+          <button type="button" id="btn-chunk-prev" class="px-3 py-1.5 rounded-lg bg-white border border-[#e2dbd0] disabled:opacity-40">← 이전 구간</button>
+          <span id="chunk-pager-info">1 / 1</span>
+          <button type="button" id="btn-chunk-next" class="px-3 py-1.5 rounded-lg bg-white border border-[#e2dbd0] disabled:opacity-40">다음 구간 →</button>
+        </div>
+      </section>
+
+      <!-- TAB: 받아쓰기 (Dictation) -->
+      <section id="panel-dictation" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl border border-[#ebe4d9] p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="dict-mode-blank" class="px-3 py-1.5 rounded-full text-xs font-bold bg-[#0b62f5] text-white">빈칸 채우기</button>
+              <button type="button" id="dict-mode-full" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#f1ede5] text-[#475569]">전체 문장 쓰기</button>
+            </div>
+            <span id="dict-progress" class="text-xs font-bold text-[#64748b]">1 / 10</span>
+          </div>
+
+          <p id="dict-ko-hint" class="text-sm text-[#475569] bg-[#faf7f2] rounded-xl px-3 py-2.5 leading-relaxed border border-[#efe9df]"></p>
+
+          <!-- Blank mode area -->
+          <div id="dict-blank-area" class="font-en text-[18px] leading-loose font-semibold text-[#1f2937] flex flex-wrap items-baseline gap-x-1.5 gap-y-2 py-1"></div>
+
+          <!-- Full sentence area -->
+          <div id="dict-full-area" class="hidden">
+            <textarea id="dict-full-input" rows="3" placeholder="들리는 영어 문장을 그대로 입력해 보세요..."
+                      class="w-full font-en text-[16px] p-3 rounded-xl border border-[#d6cec0] bg-[#fcfbf8] focus:outline-none focus:border-[#0b62f5] resize-none"></textarea>
+          </div>
+
+          <div id="dict-hint-box" class="hidden text-xs font-en text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"></div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button type="button" id="dict-btn-listen" class="px-3.5 py-2 rounded-xl bg-[#1f2937] text-white text-xs font-bold">다시 듣기</button>
+            <button type="button" id="dict-btn-hint" class="px-3 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold">힌트 보기</button>
+            <button type="button" id="dict-btn-check" class="px-4 py-2 rounded-xl bg-[#0b62f5] text-white text-xs font-bold ml-auto">정답 확인</button>
+          </div>
+
+          <div id="dict-result-box" class="hidden rounded-xl p-3 border text-sm space-y-2"></div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-[#f0ebe2]">
+            <button type="button" id="dict-prev" class="px-3 py-1.5 rounded-lg bg-[#f3efe7] text-xs font-bold text-[#334155]">← 이전 문장</button>
+            <span id="dict-completed-count" class="text-[11px] font-semibold text-emerald-700">완료 0문장</span>
+            <button type="button" id="dict-next" class="px-3 py-1.5 rounded-lg bg-[#f3efe7] text-xs font-bold text-[#334155]">다음 문장 →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: 섀도잉 (Shadowing) -->
+      <section id="panel-shadowing" class="hidden space-y-4">
+        <div class="bg-[#d9f2f7] rounded-2xl p-5 border border-[#bce6ef] shadow-sm space-y-3">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-600">
+            <span id="shad-index-label">문장 1 / 10</span>
+            <div class="flex items-center gap-1.5">
+              <span id="shad-speed-badge" class="px-2 py-0.5 rounded-full bg-white/80 text-[#0b62f5]">1.0x</span>
+              <button type="button" id="shad-toggle-linking" class="px-2.5 py-0.5 rounded-full bg-white text-[#1f2937] border border-slate-200">연음·강세 ON</button>
+            </div>
+          </div>
+
+          <div id="shad-en-text" class="font-en text-[22px] sm:text-[24px] font-extrabold leading-snug text-[#1f2937]"></div>
+          <p id="shad-ko-text" class="text-[15px] text-[#334155] leading-relaxed"></p>
+
+          <!-- Repeat pause selector -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <button type="button" data-pause="0" class="shad-pause-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0b62f5] text-white">바로 따라말하기</button>
+            <button type="button" data-pause="3" class="shad-pause-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/80 text-[#475569]">문장 후 3초 대기</button>
+            <button type="button" data-pause="5" class="shad-pause-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/80 text-[#475569]">5초 대기</button>
+          </div>
+          <div id="shad-countdown-bar" class="hidden text-xs font-bold text-[#0b62f5] bg-white/80 rounded-lg px-3 py-1.5 text-center"></div>
+        </div>
+
+        <!-- Voice Recorder Card -->
+        <div class="bg-white rounded-2xl border border-[#ebe4d9] p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-[#1f2937]">내 목소리 녹음 비교</h3>
+            <span id="rec-timer" class="text-xs font-bold text-rose-600 tabular-nums hidden">● 0:00</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-rec-toggle" class="py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-sm transition">
+              내 목소리 녹음 시작
+            </button>
+            <button type="button" id="btn-shad-listen-orig" class="py-3 rounded-xl bg-[#1f2937] hover:bg-slate-800 text-white text-xs font-bold transition">
+              원본 듣기
+            </button>
+          </div>
+          <div id="rec-playback-wrap" class="hidden bg-[#faf7f2] rounded-xl p-3 border border-[#eae3d7] space-y-2">
+            <div class="text-[11px] font-bold text-[#475569]">방금 녹음한 내 발음</div>
+            <audio id="rec-audio" controls class="w-full h-9"></audio>
+          </div>
+          <p id="rec-status-msg" class="text-[11px] text-[#64748b] leading-snug"></p>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <button type="button" id="shad-prev" class="px-4 py-2 rounded-xl bg-white border border-[#e2dbd0] text-xs font-bold text-[#334155]">← 이전 문장</button>
+          <button type="button" id="shad-next" class="px-4 py-2 rounded-xl bg-white border border-[#e2dbd0] text-xs font-bold text-[#334155]">다음 문장 →</button>
+        </div>
+      </section>
+
+      <!-- TAB: 대기열 (Queue, Add Links up to 60min, Bookmarks, Vocab) -->
+      <section id="panel-queue" class="hidden space-y-5">
+
+        <!-- Always-visible inline Add Media Form -->
+        <div class="bg-white rounded-2xl border border-[#e8e1d6] p-4 shadow-sm space-y-3" id="inline-add-card">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-[#1f2937]">링크 · 파일 추가 <span class="text-[#0b62f5] font-bold">(최대 60분)</span></h2>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#0b62f5]">최대 3,600초</span>
+          </div>
+          <div id="inline-add-form-slot"></div>
+        </div>
+
+        <!-- Playlist -->
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-extrabold text-[#1f2937] px-0.5">학습 목록</h3>
+          <div id="playlist-container" class="space-y-2"></div>
+        </div>
+
+        <!-- Saved Bookmarks -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-0.5">
+            <h3 class="text-sm font-extrabold text-[#1f2937]">저장한 문장 (<span id="bm-count">0</span>)</h3>
+            <button type="button" id="btn-copy-all-bm" class="px-2.5 py-1 rounded-lg bg-white border border-[#e2dbd0] text-[11px] font-bold text-[#334155]">전체 복사</button>
+          </div>
+          <div id="bookmarks-container" class="space-y-2"></div>
+        </div>
+
+        <!-- Saved Words -->
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-extrabold text-[#1f2937] px-0.5">저장한 단어 (<span id="vocab-count">0</span>)</h3>
+          <div id="vocab-container" class="flex flex-wrap gap-2"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== 4. FIXED BOTTOM PLAYER CONTROL BAR ==================== -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[560px] z-40 bg-white/95 backdrop-blur-md border-t border-[#e7e0d4] rounded-t-2xl shadow-[0_-6px_24px_rgba(0,0,0,0.06)] px-4 pt-2.5 pb-3 select-none">
+      <!-- Upper row: Time | Scrubber | Total | Speed -->
+      <div class="flex items-center gap-2.5 mb-2">
+        <span id="time-current" class="font-en text-[12px] font-semibold text-[#334155] tabular-nums w-10 text-left">0:00</span>
+        <input type="range" id="timeline-scrubber" min="0" max="60" value="0" step="0.5" class="scrubber flex-1" aria-label="재생 위치" />
+        <span id="time-total" class="font-en text-[12px] font-semibold text-[#64748b] tabular-nums w-11 text-right">1:00</span>
+        <button type="button" id="btn-speed" class="shrink-0 font-en px-2.5 py-1 rounded-full bg-[#f1ede5] hover:bg-[#e5dfd3] text-[#1f2937] text-[12px] font-extrabold transition">
+          1.0x
+        </button>
+      </div>
+
+      <!-- Lower row: Play/Pause + 5 action buttons -->
+      <div class="flex items-center justify-between gap-1">
+        <button type="button" id="btn-play-pause" aria-label="재생 또는 일시정지"
+                class="shrink-0 w-12 h-11 rounded-xl bg-[#1f2937] hover:bg-slate-800 active:scale-95 text-white flex items-center justify-center shadow transition mr-1">
+          <svg id="bar-icon-play" class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="bar-icon-pause" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+
+        <button type="button" id="act-pin" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[#334155] hover:bg-[#faf7f2] transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 4l4 4-6 6v4l-2-2-6 6-2-2 6-6-2-2h4l6-6z"/></svg>
+          <span class="text-[10px] font-bold">고정</span>
+        </button>
+
+        <button type="button" id="act-explain" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[#334155] hover:bg-[#faf7f2] transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
+          <span class="text-[10px] font-bold">설명</span>
+        </button>
+
+        <button type="button" id="act-repeat" class="relative flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[#334155] hover:bg-[#faf7f2] transition">
+          <span id="repeat-badge" class="hidden absolute top-0 right-1.5 text-[9px] font-extrabold bg-[#0b62f5] text-white px-1 rounded-full">1</span>
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h13l-3-3m3 3l-3 3M20 17H7l3-3m-3 3l3 3"/></svg>
+          <span class="text-[10px] font-bold">반복</span>
+        </button>
+
+        <button type="button" id="act-save" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[#334155] hover:bg-[#faf7f2] transition">
+          <svg id="act-save-icon" class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+          <span class="text-[10px] font-bold">문장 저장</span>
+        </button>
+
+        <button type="button" id="act-report" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[#334155] hover:bg-[#faf7f2] transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v16M4 5h12l-2 4 2 4H4"/></svg>
+          <span class="text-[10px] font-bold">문제 신고</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- ==================== 5. WORD POPOVER ==================== -->
+    <div id="word-popover" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+      <div class="w-full max-w-xs bg-white rounded-2xl shadow-xl border border-[#e7e0d4] p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div id="wp-word" class="font-en text-xl font-extrabold text-[#1f2937]">look</div>
+            <div id="wp-meaning" class="text-sm text-[#475569] mt-0.5">보다, 바라보다</div>
+          </div>
+          <button type="button" id="wp-close" class="w-7 h-7 rounded-full bg-[#f3efe7] text-[#475569] font-bold text-sm">×</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="wp-speak" class="py-2 rounded-xl bg-[#1f2937] text-white text-xs font-bold">발음 듣기</button>
+          <button type="button" id="wp-save" class="py-2 rounded-xl bg-[#0b62f5] text-white text-xs font-bold">단어 저장</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 6. ADD MEDIA MODAL ==================== -->
+    <div id="add-media-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="sheet-enter w-full sm:max-w-[520px] max-h-[90dvh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-[#1f2937]">영상 · 음성 · 자막 추가 (최대 60분)</h2>
+          <button type="button" id="btn-close-add-modal" class="w-8 h-8 rounded-full bg-[#f3efe7] text-[#475569] font-bold">×</button>
+        </div>
+        <div id="modal-add-form-slot"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 7. EXPLAIN BOTTOM SHEET ==================== -->
+    <div id="explain-sheet" class="hidden fixed inset-0 z-50 bg-black/45 flex items-end justify-center">
+      <div class="sheet-enter w-full max-w-[560px] max-h-[75dvh] overflow-y-auto bg-white rounded-t-3xl shadow-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-[#f0ebe2] pb-2.5">
+          <h2 class="text-base font-extrabold text-[#1f2937]">문장 설명 · 핵심 표현</h2>
+          <button type="button" id="btn-close-explain" class="w-8 h-8 rounded-full bg-[#f3efe7] text-[#475569] font-bold">×</button>
+        </div>
+        <div class="bg-[#d9f2f7] rounded-xl p-3.5 space-y-1">
+          <div id="ex-en" class="font-en text-base font-extrabold text-[#1f2937]"></div>
+          <div id="ex-ko" class="text-xs text-[#334155]"></div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-[#0b62f5]">핵심 어휘</div>
+          <div id="ex-vocab" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-[#0b62f5]">문법 · 뉘앙스 팁</div>
+          <p id="ex-tip" class="text-sm text-[#334155] leading-relaxed bg-[#faf7f2] rounded-xl p-3 border border-[#ede6da]"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 8. REPORT / SYNC EDIT BOTTOM SHEET ==================== -->
+    <div id="report-sheet" class="hidden fixed inset-0 z-50 bg-black/45 flex items-end justify-center">
+      <div class="sheet-enter w-full max-w-[560px] max-h-[82dvh] overflow-y-auto bg-white rounded-t-3xl shadow-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-[#f0ebe2] pb-2.5">
+          <h2 class="text-base font-extrabold text-[#1f2937]">싱크 보정 · 문장 수정 · 문제 신고</h2>
+          <button type="button" id="btn-close-report" class="w-8 h-8 rounded-full bg-[#f3efe7] text-[#475569] font-bold">×</button>
+        </div>
+
+        <!-- Timing nudge -->
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold text-[#334155]">전체 자막 타이밍 미세 보정</div>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" data-sync="-1" class="sync-nudge-btn py-2 rounded-xl bg-[#f3efe7] hover:bg-[#e5dfd3] text-xs font-bold">-1.0초</button>
+            <button type="button" data-sync="-0.5" class="sync-nudge-btn py-2 rounded-xl bg-[#f3efe7] hover:bg-[#e5dfd3] text-xs font-bold">-0.5초</button>
+            <button type="button" data-sync="0.5" class="sync-nudge-btn py-2 rounded-xl bg-[#f3efe7] hover:bg-[#e5dfd3] text-xs font-bold">+0.5초</button>
+            <button type="button" data-sync="1" class="sync-nudge-btn py-2 rounded-xl bg-[#f3efe7] hover:bg-[#e5dfd3] text-xs font-bold">+1.0초</button>
+          </div>
+          <button type="button" id="btn-stamp-current-time" class="w-full py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold">
+            현재 재생 시간에 이 문장 싱크 찍기
+          </button>
+        </div>
+
+        <!-- Edit current sentence -->
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold text-[#334155]">현재 문장 영어/한글 즉시 수정</div>
+          <textarea id="edit-en-input" rows="2" class="w-full font-en text-sm p-2.5 rounded-xl border border-[#d6cec0] bg-[#fcfbf8]" placeholder="영어 문장"></textarea>
+          <textarea id="edit-ko-input" rows="2" class="w-full text-sm p-2.5 rounded-xl border border-[#d6cec0] bg-[#fcfbf8]" placeholder="한국어 해석"></textarea>
+          <button type="button" id="btn-save-sentence-edit" class="w-full py-2.5 rounded-xl bg-[#0b62f5] text-white text-xs font-bold">수정 내용 저장</button>
+        </div>
+
+        <!-- YouTube Domain Toggle -->
+        <div id="report-yt-domain-box" class="hidden space-y-2 pt-2 border-t border-[#f0ebe2]">
+          <div class="text-xs font-extrabold text-[#334155]">YouTube 플레이어 도메인</div>
+          <button type="button" id="btn-report-toggle-nocookie" class="w-full py-2 rounded-xl bg-[#1f2937] text-white text-xs font-bold">
+            youtube.com ↔ youtube-nocookie.com 전환
+          </button>
+        </div>
+
+        <!-- Status note copy -->
+        <div class="pt-2 border-t border-[#f0ebe2] space-y-2">
+          <button type="button" id="btn-copy-status" class="w-full py-2 rounded-xl bg-[#f3efe7] text-[#334155] text-xs font-bold">현재 학습 상태 텍스트 복사</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 9. TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="hidden fixed bottom-28 left-1/2 -translate-x-1/2 z-[60] max-w-[90%] px-4 py-2 rounded-full bg-[#1f2937]/95 text-white text-xs font-bold shadow-lg text-center pointer-events-none"></div>
+  </div>
+
+  <!-- Reusable Add Media Form Template (mounted into modal or inline queue card) -->
+  <template id="add-form-template">
+    <div class="add-form space-y-3">
+      <!-- Source Tabs -->
+      <div class="grid grid-cols-3 gap-1.5 bg-[#f3efe7] p-1 rounded-xl text-[11px] font-bold">
+        <button type="button" data-src="youtube" class="af-src-tab py-1.5 rounded-lg bg-white text-[#0b62f5] shadow-sm">유튜브 링크</button>
+        <button type="button" data-src="direct" class="af-src-tab py-1.5 rounded-lg text-[#64748b]">직접 URL</button>
+        <button type="button" data-src="local" class="af-src-tab py-1.5 rounded-lg text-[#64748b]">내 기기 파일</button>
+      </div>
+
+      <!-- YouTube input -->
+      <div class="af-pane-youtube space-y-1.5">
+        <input type="text" class="af-yt-input w-full text-xs p-2.5 rounded-xl border border-[#d6cec0] bg-[#fcfbf8]"
+               placeholder="YouTube 주소 또는 11자리 영상 ID 붙여넣기" />
+        <p class="af-yt-hint text-[11px] text-[#64748b] leading-snug"></p>
+      </div>
+
+      <!-- Direct URL input -->
+      <div class="af-pane-direct hidden space-y-1.5">
+        <input type="text" class="af-direct-input w-full text-xs p-2.5 rounded-xl border border-[#d6cec0] bg-[#fcfbf8]"
+               placeholder="https://... .mp4 / .mp3 / .m4a / .wav / .webm 직링크" />
+        <p class="af-direct-hint text-[11px] text-[#64748b]">직접 미디어 파일 주소만 재생됩니다.</p>
+      </div>
+
+      <!-- Local file input -->
+      <div class="af-pane-local hidden space-y-1.5">
+        <input type="file" accept="video/*,audio/*" class="af-file-input block w-full text-xs text-[#475569] file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#0b62f5] file:text-white file:font-bold" />
+        <p class="af-file-hint text-[11px] text-[#64748b]">내 기기 영상/음성 파일은 오프라인에서 1시간 이상도 끊김 없이 재생됩니다.</p>
+      </div>
+
+      <!-- Title -->
+      <input type="text" class="af-title-input w-full text-xs p-2.5 rounded-xl border border-[#d6cec0] bg-[#fcfbf8]"
+             placeholder="강의 제목 (비워두면 자동 생성)" />
+
+      <!-- Duration Range up to 60:00 -->
+      <div class="grid grid-cols-3 gap-2 items-center bg-[#faf7f2] p-2.5 rounded-xl border border-[#ece5d9]">
+        <div>
+          <label class="block text-[10px] font-bold text-[#64748b] mb-0.5">시작 (MM:SS)</label>
+          <input type="text" class="af-start-input w-full text-xs p-1.5 rounded-lg border border-[#d6cec0] bg-white tabular-nums" value="0:00" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-[#64748b] mb-0.5">종료 (최대 60:00)</label>
+          <input type="text" class="af-end-input w-full text-xs p-1.5 rounded-lg border border-[#d6cec0] bg-white tabular-nums" value="10:00" />
+        </div>
+        <div class="text-right">
+          <div class="text-[10px] font-bold text-[#64748b]">선택 길이</div>
+          <div class="af-range-total text-xs font-extrabold text-[#0b62f5] tabular-nums">총 10:00</div>
+        </div>
+      </div>
+
+      <!-- Subtitle File or Paste -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-bold text-[#334155]">자막 추가 (선택: .srt / .vtt / 일반 텍스트)</label>
+          <label class="text-[10px] font-bold text-[#0b62f5] cursor-pointer underline">
+            .srt/.vtt 업로드
+            <input type="file" accept=".srt,.vtt,.txt" class="af-srt-input hidden" />
+          </label>
+        </div>
+        <textarea rows="3" class="af-transcript-input w-full text-xs p-2.5 rounded-xl border border-[#d6cec0] bg-[#fcfbf8] leading-relaxed"
+                  placeholder="비워두면 30초 단위 구간이 자동 생성됩니다.&#10;또는 '영어 | 한국어' 한 줄씩 붙여넣기 / SRT 내용 붙여넣기"></textarea>
+      </div>
+
+      <button type="button" class="af-submit-btn w-full py-3 rounded-xl bg-[#0b62f5] hover:bg-blue-600 active:scale-[0.99] text-white text-sm font-extrabold shadow transition">
+        학습 목록에 추가하고 바로 시작
+      </button>
+    </div>
+  </template>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ==================== CONSTANTS & STORAGE HELPERS ====================
+    const MAX_DURATION_SEC = 3600; // 60:00
+    const STORAGE_KEY_LESSONS = 'shadow_note_custom_lessons_v2';
+    const STORAGE_KEY_BOOKMARKS = 'shadow_note_bookmarks_v2';
+    const STORAGE_KEY_VOCAB = 'shadow_note_vocab_v2';
+    const SPEED_STEPS = [0.75, 1.0, 1.25, 1.5, 2.0];
+    const CHUNK_SEC = 600; // 10 minutes per chunk chip
+
+    function safeGetStorage(key, fallback) {
+      try {
+        const raw = window.localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeSetStorage(key, value) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        // Silently ignore quota or sandbox storage errors
+      }
+    }
+
+    function safeCopyText(text) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('클립보드에 복사되었습니다.');
+          }).catch(() => fallbackExecCopy(text));
+          return;
+        }
+      } catch (e) {}
+      fallbackExecCopy(text);
+    }
+
+    function fallbackExecCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('클립보드에 복사되었습니다.');
+      } catch (e) {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.');
+      }
+    }
+
+    // ==================== BUILT-IN DICTIONARY ====================
+    const MINI_DICT = {
+      look: '보다, 바라보다', other: '다른', lives: '삶들, 인생', often: '자주, 종종',
+      seems: '~처럼 보이다', doing: '하고 있는, 지내는', better: '더 나은, 더 잘',
+      many: '많은', ways: '방식들, 면들', successful: '성공적인', careers: '경력, 직업',
+      attractive: '매력적인', partners: '파트너, 배우자', beautiful: '아름다운',
+      worth: '~의 가치가 있는', price: '대가, 가격', peace: '평화, 평온',
+      mind: '마음', compare: '비교하다', illusion: '환상, 착각', behind: '뒤에',
+      curtain: '커튼, 막', quiet: '조용한', strength: '힘, 내면의 강인함',
+      focus: '집중하다', control: '통제하다', coffee: '커피', weekend: '주말',
+      sounds: '~처럼 들리다', great: '멋진, 좋은', catch: '따라잡다, 이야기 나누다',
+      later: '나중에', meeting: '회의', clear: '명확한', confidence: '자신감',
+      progress: '진전, 발전', step: '단계, 발걸음', simple: '단순한',
+      calm: '차분한', listen: '듣다', matter: '중요하다', share: '공유하다',
+      truth: '진실', enough: '충분한', time: '시간', choice: '선택'
+    };
+
+    // ==================== 3 BUILT-IN DEMO LESSONS ====================
+    const BUILTIN_LESSONS = [
+      {
+        id: 'demo-epictetus',
+        isBuiltIn: true,
+        title: "Some things just aren't worth the price... (Epictetus)",
+        sourceType: 'tts',
+        sourceLabel: '내장 음성',
+        rangeStart: 0,
+        rangeEnd: 112,
+        sentences: [
+          { start: 0, end: 11, en: "When we look at other people's lives, it often seems like they're doing much better than us, in many ways.", ko: "다른 사람들의 삶을 보면 여러 면에서 훨씬 더 잘 지내는 것처럼 보일 때가 많습니다.", tip: "'seem like + 절'은 '~인 것처럼 보이다'라는 자연스러운 일상·에세이 표현입니다. 'in many ways'는 '여러 면에서'라는 뜻으로 문장 끝에 가볍게 덧붙이기 좋습니다." },
+          { start: 11, end: 19, en: "They have successful careers, attractive partners, beautiful kids,", ko: "그들은 성공적인 커리어, 매력적인 배우자, 예쁜 아이들을 가지고 있고,", tip: "세 가지 명사구(successful careers, attractive partners, beautiful kids)를 나열하며 리듬감과 대조 효과를 만듭니다." },
+          { start: 19, end: 29, en: "and they always appear to have everything together on the outside.", ko: "겉으로 보기에는 항상 모든 것이 완벽하게 정리되어 있는 것처럼 보입니다.", tip: "'have everything together'는 '모든 일이 정돈되고 잘 굴러가다'라는 관용 표현입니다." },
+          { start: 29, end: 40, en: "Yet we rarely see the quiet price they had to pay behind closed doors.", ko: "하지만 우리는 닫힌 문 뒤에서 그들이 치러야 했던 조용한 대가는 거의 보지 못합니다.", tip: "'rarely'는 준부정어로 '거의 ~하지 않다'는 뜻이며, 'pay the price'는 '대가를 치르다'라는 핵심 콜로케이션입니다." },
+          { start: 40, end: 52, en: "Epictetus reminded us that every shiny outcome comes with a hidden trade-off.", ko: "에픽테토스는 모든 빛나는 결과에는 숨겨진 교환 조건이 따른다고 상기시켰습니다.", tip: "'come with ~'는 '~이 수반되다, 따라오다'라는 뜻입니다. 'trade-off'는 하나를 얻기 위해 포기하는 대가를 말합니다." },
+          { start: 52, end: 64, en: "If we trade our peace of mind just to impress strangers, we lose the game before it begins.", ko: "낯선 사람에게 잘 보이려고 마음의 평화를 맞바꾼다면, 게임이 시작되기도 전에 지는 셈입니다.", tip: "'trade A for B' 또는 'trade A to 동사' 구문으로 무엇을 포기하고 무엇을 얻는지 선명하게 보여줍니다." },
+          { start: 64, end: 76, en: "True freedom begins when you stop comparing your daily reality to someone else's highlight reel.", ko: "진정한 자유는 당신의 일상을 남의 하이라이트 영상과 비교하는 것을 멈출 때 시작됩니다.", tip: "'stop + -ing'는 '~하는 것을 멈추다'입니다. 'highlight reel'은 가장 좋은 장면만 모은 SNS 같은 모습을 비유합니다." },
+          { start: 76, end: 88, en: "Focus your energy on what is actually within your control right now.", ko: "지금 당장 당신의 통제 범위 안에 실제로 있는 것에 에너지를 집중하세요.", tip: "스토아 철학의 핵심 표현 'within your control(당신의 통제 안에 있는)'을 꼭 익혀두세요." },
+          { start: 88, end: 100, en: "Speak gently to yourself, stay consistent, and protect your calm.", ko: "스스로에게 다정하게 말하고, 꾸준함을 유지하며, 당신의 평온을 지키세요.", tip: "동사 원형 3개를 병렬로 연결한 명령문으로 짧고 힘이 있습니다." },
+          { start: 100, end: 112, en: "Because some things simply aren't worth the price of your peace.", ko: "왜냐하면 어떤 것들은 당신의 평화라는 대가를 치를 만한 가치가 없기 때문입니다.", tip: "'not worth the price'는 '그 대가를 치를 가치가 없다'는 결론 문장입니다." }
+        ]
+      },
+      {
+        id: 'demo-smalltalk',
+        isBuiltIn: true,
+        title: "Natural Everyday Small Talk",
+        sourceType: 'tts',
+        sourceLabel: '내장 음성',
+        rangeStart: 0,
+        rangeEnd: 64,
+        sentences: [
+          { start: 0, end: 8, en: "Hey, it's been a while! How have you been lately?", ko: "안녕, 정말 오랜만이야! 요즘 어떻게 지냈어?", tip: "'How have you been?'은 오랜만에 만난 상대의 그동안 안부를 묻는 가장 자연스러운 표현입니다." },
+          { start: 8, end: 16, en: "Honestly, work has been pretty hectic, but I'm hanging in there.", ko: "솔직히 일이 꽤 정신없었지만, 잘 버티고 있어.", tip: "'hang in there'는 힘들어도 버티고 잘 지내고 있다는 친근한 구어 표현입니다." },
+          { start: 16, end: 24, en: "Do you want to grab a quick coffee before your next meeting?", ko: "다음 회의 전에 간단하게 커피 한잔할래?", tip: "'grab a quick coffee'는 'take/drink'보다 훨씬 자연스러운 원어민 일상 표현입니다." },
+          { start: 24, end: 32, en: "That sounds great. I could really use a break right now.", ko: "정말 좋다. 지금 잠깐 쉴 시간이 딱 필요했거든.", tip: "'I could really use ~'는 '~이 지금 정말 필요하다/간절하다'라는 뜻입니다." },
+          { start: 32, end: 40, en: "Any fun plans for the weekend, or are you just relaxing at home?", ko: "주말에 재미있는 계획 있어, 아니면 집에서 그냥 쉴 거야?", tip: "상대방이 부담 없이 답할 수 있도록 선택지를 주는 스몰토크 패턴입니다." },
+          { start: 40, end: 48, en: "Probably just catching up on sleep and watching a good movie.", ko: "아마 밀린 잠을 자고 좋은 영화 한 편 볼 것 같아.", tip: "'catch up on sleep'은 '부족한 잠을 보충하다'라는 아주 유용한 표현입니다." },
+          { start: 48, end: 56, en: "Nice! Sometimes a quiet weekend is exactly what we need.", ko: "좋네! 가끔은 조용한 주말이 우리에게 딱 필요하지.", tip: "'exactly what we need'로 상대의 계획에 따뜻하게 공감해 줍니다." },
+          { start: 56, end: 64, en: "Let's definitely do this again soon. Have a great rest of your day!", ko: "곧 꼭 다시 만나자. 남은 하루도 좋은 시간 보내!", tip: "헤어질 때 'Have a great rest of your day!'는 세련된 마무리 인사입니다." }
+        ]
+      },
+      {
+        id: 'demo-work',
+        isBuiltIn: true,
+        title: "Calm Confidence at Work",
+        sourceType: 'tts',
+        sourceLabel: '내장 음성',
+        rangeStart: 0,
+        rangeEnd: 64,
+        sentences: [
+          { start: 0, end: 8, en: "Thanks everyone for joining today. Let's jump right into the update.", ko: "오늘 참여해 주신 모든 분 감사합니다. 바로 진행 상황 공유부터 시작하겠습니다.", tip: "'jump right into ~'는 회의에서 서론을 줄이고 바로 본론으로 들어갈 때 자주 쓰입니다." },
+          { start: 8, end: 16, en: "First, I'd like to share a quick win from this week.", ko: "먼저 이번 주의 작은 성과 하나를 공유하고 싶습니다.", tip: "'a quick win'은 빠르게 얻어낸 가시적인 성과를 뜻하는 비즈니스 표현입니다." },
+          { start: 16, end: 24, en: "We reduced the response time by thirty percent after simplifying the flow.", ko: "절차를 단순화한 덕분에 응답 시간을 30퍼센트 단축했습니다.", tip: "수치(by 30%)와 원인(after simplifying ~)을 함께 말하면 설득력이 커집니다." },
+          { start: 24, end: 32, en: "That said, there is one small risk we should keep an eye on.", ko: "그럼에도 불구하고, 우리가 주시해야 할 작은 리스크가 하나 있습니다.", tip: "'That said,'는 앞 내용을 인정하면서 부드럽게 화제를 전환할 때 아주 세련된 연결어입니다." },
+          { start: 32, end: 40, en: "If the schedule shifts, we have a clear backup plan ready to go.", ko: "일정이 변경되더라도 바로 실행할 수 있는 명확한 대안이 준비되어 있습니다.", tip: "'ready to go'는 '언제든 바로 시작할 준비가 된'이라는 뜻입니다." },
+          { start: 40, end: 48, en: "I'd love to hear your thoughts before we lock in the final date.", ko: "최종 날짜를 확정하기 전에 여러분의 의견을 꼭 듣고 싶습니다.", tip: "'lock in'은 일정이나 결정을 확실히 확정하다라는 표현입니다." },
+          { start: 48, end: 56, en: "Let's keep things simple and focus on the highest priority first.", ko: "단순하게 유지하면서 가장 높은 우선순위에 먼저 집중합시다.", tip: "'keep things simple'은 업무의 방향을 깔끔하게 정리할 때 자주 쓰이는 문구입니다." },
+          { start: 56, end: 64, en: "I'll send out a short summary email right after this call.", ko: "이 통화가 끝나자마자 간단한 요약 이메일을 보내드리겠습니다.", tip: "'send out a summary'로 깔끔하게 회의의 다음 액션 아이템을 마무리합니다." }
+        ]
+      }
+    ];
+
+    // ==================== APP STATE ====================
+    const state = {
+      lessons: [],
+      currentLessonIdx: 0,
+      currentSentenceIdx: 0,
+      activeTab: 'subtitles',
+      showKo: true,
+      showHl: true,
+      fontSize: 19,
+      chunkPage: 0,
+      isPlaying: false,
+      isPinned: false,
+      repeatMode: 0, // 0: off, 1: 1x loop, 2: 3x loop
+      repeatCounter: 0,
+      speed: 1.0,
+      spokenWordIdx: -1,
+      useNoCookie: false,
+      // timers
+      wordTimer: null,
+      extSyncTimer: null,
+      extSyncTime: 0,
+      countdownTimer: null,
+      // media recording
+      mediaRecorder: null,
+      recChunks: [],
+      recTimer: null,
+      recSeconds: 0,
+      recObjectUrl: null,
+      // dictation
+      dictMode: 'blank',
+      dictCompleted: {},
+      // bookmarks & vocab
+      bookmarks: [],
+      vocab: [],
+      // active popover word
+      activeWord: ''
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function currentLesson() {
+      return state.lessons[state.currentLessonIdx] || state.lessons[0];
+    }
+
+    function currentSentence() {
+      const l = currentLesson();
+      if (!l || !l.sentences || !l.sentences.length) return { start: 0, end: 10, en: '', ko: '' };
+      const idx = Math.max(0, Math.min(state.currentSentenceIdx, l.sentences.length - 1));
+      return l.sentences[idx];
+    }
+
+    // ==================== TIME PARSING & FORMATTING (UP TO 60:00) ====================
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      if (s >= 3600) {
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        return h + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+      }
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return m + ':' + String(r).padStart(2, '0');
+    }
+
+    function parseTimeInput(str) {
+      if (typeof str === 'number') return Math.max(0, Math.min(MAX_DURATION_SEC, str));
+      const clean = String(str || '').trim();
+      if (!clean) return 0;
+      if (/^\d+(\.\d+)?$/.test(clean)) return Math.max(0, Math.min(MAX_DURATION_SEC, Math.floor(Number(clean))));
+      const parts = clean.split(':').map(n => Number(n));
+      if (parts.some(n => Number.isNaN(n))) return 0;
+      let total = 0;
+      if (parts.length === 3) total = parts[0] * 3600 + parts[1] * 60 + parts[2];
+      else if (parts.length === 2) total = parts[0] * 60 + parts[1];
+      return Math.max(0, Math.min(MAX_DURATION_SEC, Math.floor(total)));
+    }
+
+    function parseYouTubeTimeParam(val) {
+      if (!val) return 0;
+      if (/^\d+$/.test(val)) return Math.min(MAX_DURATION_SEC, Number(val));
+      const m = val.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/i);
+      if (!m) return 0;
+      return Math.min(MAX_DURATION_SEC, (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0));
+    }
+
+    function parseYouTubeUrl(input) {
+      const raw = String(input || '').trim();
+      if (!raw) return { id: null, start: 0, end: 0, nonYtUrl: false };
+      if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return { id: raw, start: 0, end: 0, nonYtUrl: false };
+      let id = null, start = 0, end = 0;
+      try {
+        const normalized = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
+        const u = new URL(normalized);
+        const host = u.hostname.replace(/^www\./, '').toLowerCase();
+        if (host === 'youtu.be') {
+          id = u.pathname.split('/').filter(Boolean)[0] || null;
+        } else if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) {
+          if (u.pathname.startsWith('/watch')) id = u.searchParams.get('v');
+          else if (u.pathname.startsWith('/shorts/')) id = u.pathname.split('/')[2];
+          else if (u.pathname.startsWith('/live/')) id = u.pathname.split('/')[2];
+          else if (u.pathname.startsWith('/embed/')) id = u.pathname.split('/')[2];
+        } else {
+          return { id: null, start: 0, end: 0, nonYtUrl: /^https?:\/\//i.test(raw) };
+        }
+        start = parseYouTubeTimeParam(u.searchParams.get('t') || u.searchParams.get('start'));
+        end = parseYouTubeTimeParam(u.searchParams.get('end'));
+      } catch (e) {
+        return { id: null, start: 0, end: 0, nonYtUrl: false };
+      }
+      if (id && !/^[a-zA-Z0-9_-]{11}$/.test(id)) id = null;
+      return { id, start, end, nonYtUrl: false };
+    }
+
+    function parseSrtOrTextTranscript(text, startSec, endSec) {
+      const raw = String(text || '').trim();
+      const totalDur = Math.max(30, Math.min(MAX_DURATION_SEC, endSec - startSec));
+      if (!raw) {
+        // Generate clickable 30-second chapter placeholders
+        const list = [];
+        for (let t = startSec; t < startSec + totalDur; t += 30) {
+          const e = Math.min(startSec + totalDur, t + 30);
+          list.push({
+            start: t,
+            end: e,
+            en: `[${formatTime(t)} ~ ${formatTime(e)}] Listen & tap '문제 신고' to add your sentence.`,
+            ko: '들을 때 해당 구간 문장을 직접 입력하거나 수정할 수 있습니다.'
+          });
+        }
+        return list;
+      }
+
+      // Check SRT/VTT timestamp pattern
+      if (/-->/.test(raw)) {
+        const blocks = raw.replace(/\r/g, '').split(/\n\s*\n/);
+        const items = [];
+        blocks.forEach(b => {
+          const lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+          const timeLineIdx = lines.findIndex(l => l.includes('-->'));
+          if (timeLineIdx === -1) return;
+          const parts = lines[timeLineIdx].split('-->');
+          const s = parseSrtTimestamp(parts[0]);
+          const e = parseSrtTimestamp(parts[1]);
+          const textLines = lines.slice(timeLineIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+          if (textLines) {
+            items.push({ start: s, end: Math.max(s + 1, e), en: textLines, ko: '' });
+          }
+        });
+        if (items.length) return items;
+      }
+
+      // Plain lines or "English | Korean"
+      const lines = raw.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+      const step = totalDur / Math.max(1, lines.length);
+      return lines.map((line, i) => {
+        const [enPart, koPart] = line.split('|').map(x => (x || '').trim());
+        const s = Math.floor(startSec + i * step);
+        const e = Math.floor(startSec + (i + 1) * step);
+        return { start: s, end: Math.max(s + 1, e), en: enPart || line, ko: koPart || '' };
+      });
+    }
+
+    function parseSrtTimestamp(str) {
+      const clean = String(str || '').trim().split(' ')[0].replace(',', '.');
+      const parts = clean.split(':').map(Number);
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return 0;
+    }
+
+    // ==================== INIT DATA ====================
+    function initData() {
+      const custom = safeGetStorage(STORAGE_KEY_LESSONS, []);
+      const validCustom = Array.isArray(custom) ? custom.map(item => {
+        if (item.sourceType === 'local' && !item.mediaUrl) {
+          item.needsReselect = true;
+        }
+        return item;
+      }) : [];
+      state.lessons = [...BUILTIN_LESSONS, ...validCustom];
+      state.bookmarks = safeGetStorage(STORAGE_KEY_BOOKMARKS, []);
+      state.vocab = safeGetStorage(STORAGE_KEY_VOCAB, []);
+    }
+
+    function saveCustomLessons() {
+      const custom = state.lessons.filter(l => !l.isBuiltIn).map(l => {
+        const copy = Object.assign({}, l);
+        if (copy.sourceType === 'local') {
+          copy.mediaUrl = ''; // Blob URLs cannot persist across reload
+          copy.needsReselect = true;
+        }
+        return copy;
+      });
+      safeSetStorage(STORAGE_KEY_LESSONS, custom);
+    }
+
+    // ==================== MEDIA ENGINES ====================
+    function isValidHttpOrigin() {
+      try {
+        return typeof window.location.origin === 'string' && /^https?:\/\//i.test(window.location.origin);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function detectEnvironment() {
+      let inIframe = false;
+      try { inIframe = window.self !== window.top; } catch (e) { inIframe = true; }
+      const badOrigin = !isValidHttpOrigin();
+      if (badOrigin || inIframe) {
+        document.getElementById('env-notice-banner').classList.remove('hidden');
+      }
+    }
+
+    function showEngineLayer(engineId) {
+      ['engine-tts', 'engine-youtube', 'engine-extsync', 'engine-native'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== engineId);
+      });
+      const isYt = engineId === 'engine-youtube';
+      document.getElementById('yt-helper-bar').classList.toggle('hidden', !isYt);
+      document.getElementById('report-yt-domain-box').classList.toggle('hidden', !isYt && currentLesson().sourceType !== 'youtube');
+    }
+
+    function stopAllMedia() {
+      state.isPlaying = false;
+      clearInterval(state.wordTimer);
+      clearInterval(state.extSyncTimer);
+      clearTimeout(state.countdownTimer);
+      document.getElementById('shad-countdown-bar').classList.add('hidden');
+      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      try { document.getElementById('native-video').pause(); } catch (e) {}
+      try { document.getElementById('native-audio').pause(); } catch (e) {}
+      updatePlayIcons();
+    }
+
+    function mountCurrentLessonMedia() {
+      stopAllMedia();
+      const l = currentLesson();
+      document.getElementById('stage-title').textContent = l.title;
+      document.getElementById('tts-backdrop-title').textContent = l.title;
+      document.getElementById('stage-mode-badge').textContent = l.sourceLabel || '내장 음성';
+
+      const rStart = l.rangeStart || 0;
+      const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || 60);
+      const dur = Math.max(1, rEnd - rStart);
+      updateScrubber(0, dur);
+
+      if (l.sourceType === 'youtube' && l.youtubeId) {
+        mountYouTubeEngine(l.youtubeId, rStart, rEnd);
+      } else if (l.sourceType === 'extsync' && l.youtubeId) {
+        mountExtSyncEngine(l.youtubeId, rStart);
+      } else if ((l.sourceType === 'direct' || l.sourceType === 'local') && l.mediaUrl) {
+        mountNativeEngine(l.mediaUrl, !!l.isAudio, l.title, rStart);
+      } else {
+        showEngineLayer('engine-tts');
+        updateTtsLiveCaption();
+      }
+    }
+
+    function mountYouTubeEngine(videoId, startSec, endSec) {
+      showEngineLayer('engine-youtube');
+      const host = document.getElementById('yt-iframe-host');
+      const domain = state.useNoCookie ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
+      const params = new URLSearchParams({
+        rel: '0',
+        modestbranding: '1',
+        playsinline: '1',
+        start: String(Math.floor(startSec || 0))
+      });
+      if (endSec > startSec && endSec <= startSec + MAX_DURATION_SEC) {
+        params.set('end', String(Math.floor(endSec)));
+      }
+      if (isValidHttpOrigin()) {
+        params.set('origin', window.location.origin);
+      }
+      host.innerHTML = `<iframe class="w-full h-full border-0"
+        src="${domain}/embed/${encodeURIComponent(videoId)}?${params.toString()}"
+        title="YouTube video player"
+        referrerpolicy="strict-origin-when-cross-origin"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowfullscreen></iframe>`;
+    }
+
+    function mountExtSyncEngine(videoId, startSec) {
+      showEngineLayer('engine-extsync');
+      state.extSyncTime = startSec || 0;
+      document.getElementById('extsync-thumb').src = `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
+      updateExtSyncUI();
+    }
+
+    function updateExtSyncUI() {
+      const l = currentLesson();
+      const rStart = l.rangeStart || 0;
+      const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || MAX_DURATION_SEC);
+      const rel = Math.max(0, state.extSyncTime - rStart);
+      const dur = Math.max(1, rEnd - rStart);
+      document.getElementById('extsync-clock').textContent = formatTime(state.extSyncTime);
+      document.getElementById('extsync-open-link').href = `https://www.youtube.com/watch?v=${encodeURIComponent(l.youtubeId)}&t=${Math.floor(state.extSyncTime)}s`;
+      updateScrubber(rel, dur);
+      syncActiveSentenceByTime(state.extSyncTime);
+    }
+
+    function startExtSyncTimer() {
+      clearInterval(state.extSyncTimer);
+      state.isPlaying = true;
+      updatePlayIcons();
+      const l = currentLesson();
+      const rEnd = Math.min((l.rangeStart || 0) + MAX_DURATION_SEC, l.rangeEnd || MAX_DURATION_SEC);
+      state.extSyncTimer = setInterval(() => {
+        if (!state.isPlaying) { clearInterval(state.extSyncTimer); return; }
+        state.extSyncTime += 0.25 * state.speed;
+        if (state.extSyncTime >= rEnd) {
+          if (state.repeatMode > 0) {
+            state.extSyncTime = currentSentence().start || (l.rangeStart || 0);
+          } else {
+            stopAllMedia();
+            return;
+          }
+        }
+        updateExtSyncUI();
+      }, 250);
+    }
+
+    function mountNativeEngine(url, isAudio, title, startSec) {
+      showEngineLayer('engine-native');
+      const v = document.getElementById('native-video');
+      const aw = document.getElementById('native-audio-wrap');
+      const a = document.getElementById('native-audio');
+      if (isAudio) {
+        v.classList.add('hidden');
+        aw.classList.remove('hidden');
+        document.getElementById('native-audio-title').textContent = title;
+        a.src = url;
+        a.currentTime = startSec || 0;
+        a.playbackRate = state.speed;
+        a.ontimeupdate = () => {
+          const l = currentLesson();
+          updateScrubber(Math.max(0, a.currentTime - (l.rangeStart || 0)), a.duration || (l.rangeEnd || 60));
+          syncActiveSentenceByTime(a.currentTime);
+        };
+      } else {
+        aw.classList.add('hidden');
+        v.classList.remove('hidden');
+        v.src = url;
+        v.currentTime = startSec || 0;
+        v.playbackRate = state.speed;
+        v.ontimeupdate = () => {
+          const l = currentLesson();
+          updateScrubber(Math.max(0, v.currentTime - (l.rangeStart || 0)), v.duration || (l.rangeEnd || 60));
+          syncActiveSentenceByTime(v.currentTime);
+        };
+      }
+    }
+
+    function getActiveNativeEl() {
+      const l = currentLesson();
+      return l.isAudio ? document.getElementById('native-audio') : document.getElementById('native-video');
+    }
+
+    function speakText(text, onEndCallback) {
+      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      const words = String(text || '').split(/\s+/).filter(Boolean);
+      state.spokenWordIdx = 0;
+      renderSubtitlesActiveHighlights();
+
+      // Fallback word karaoke timer (works even if TTS is silent on device)
+      const msPerWord = Math.max(180, Math.round(330 / state.speed));
+      clearInterval(state.wordTimer);
+      state.wordTimer = setInterval(() => {
+        if (!state.isPlaying) { clearInterval(state.wordTimer); return; }
+        state.spokenWordIdx = Math.min(words.length - 1, state.spokenWordIdx + 1);
+        renderSubtitlesActiveHighlights();
+      }, msPerWord);
+
+      let ended = false;
+      const done = () => {
+        if (ended) return;
+        ended = true;
+        clearInterval(state.wordTimer);
+        state.spokenWordIdx = -1;
+        renderSubtitlesActiveHighlights();
+        if (onEndCallback) onEndCallback();
+      };
+
+      try {
+        if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function') {
+          const utt = new SpeechSynthesisUtterance(text);
+          utt.lang = 'en-US';
+          utt.rate = state.speed;
+          utt.onend = done;
+          utt.onerror = done;
+          window.speechSynthesis.speak(utt);
+          return;
+        }
+      } catch (e) {}
+
+      // Pure timer fallback if Web Speech API is unavailable
+      setTimeout(done, Math.max(1200, words.length * msPerWord));
+    }
+
+    function playCurrentTtsSentence() {
+      const l = currentLesson();
+      const s = currentSentence();
+      state.isPlaying = true;
+      updatePlayIcons();
+      updateTtsLiveCaption();
+      updateScrubber(s.start - (l.rangeStart || 0), (l.rangeEnd || 60) - (l.rangeStart || 0));
+
+      speakText(s.en, () => {
+        if (!state.isPlaying) return;
+
+        // Shadowing pause timer if active
+        const pauseSec = getActiveShadowPause();
+        const proceed = () => {
+          if (!state.isPlaying) return;
+          if (state.repeatMode === 1) {
+            playCurrentTtsSentence();
+            return;
+          }
+          if (state.repeatMode === 2) {
+            state.repeatCounter += 1;
+            if (state.repeatCounter < 3) {
+              playCurrentTtsSentence();
+              return;
+            }
+            state.repeatCounter = 0;
+          }
+          if (state.isPinned) {
+            playCurrentTtsSentence();
+            return;
+          }
+          if (state.currentSentenceIdx < l.sentences.length - 1) {
+            state.currentSentenceIdx += 1;
+            renderAll();
+            playCurrentTtsSentence();
+          } else {
+            stopAllMedia();
+          }
+        };
+
+        if (state.activeTab === 'shadowing' && pauseSec > 0) {
+          let left = pauseSec;
+          const bar = document.getElementById('shad-countdown-bar');
+          bar.classList.remove('hidden');
+          bar.textContent = `따라 말해 보세요! (${left}초 대기)`;
+          clearInterval(state.countdownTimer);
+          state.countdownTimer = setInterval(() => {
+            if (!state.isPlaying) { clearInterval(state.countdownTimer); bar.classList.add('hidden'); return; }
+            left -= 1;
+            if (left <= 0) {
+              clearInterval(state.countdownTimer);
+              bar.classList.add('hidden');
+              proceed();
+            } else {
+              bar.textContent = `따라 말해 보세요! (${left}초 대기)`;
+            }
+          }, 1000);
+        } else {
+          proceed();
+        }
+      });
+    }
+
+    function togglePlayPause() {
+      const l = currentLesson();
+      if (state.isPlaying) {
+        stopAllMedia();
+        return;
+      }
+      if (l.sourceType === 'extsync') {
+        startExtSyncTimer();
+      } else if (l.sourceType === 'direct' || l.sourceType === 'local') {
+        try {
+          const el = getActiveNativeEl();
+          el.playbackRate = state.speed;
+          el.play();
+          state.isPlaying = true;
+          updatePlayIcons();
+        } catch (e) {
+          showToast('미디어 재생 버튼을 직접 눌러주세요.');
+        }
+      } else if (l.sourceType === 'youtube') {
+        showToast('YouTube 화면의 재생 버튼을 눌러 재생하세요.');
+      } else {
+        playCurrentTtsSentence();
+      }
+    }
+
+    function updatePlayIcons() {
+      document.getElementById('bar-icon-play').classList.toggle('hidden', state.isPlaying);
+      document.getElementById('bar-icon-pause').classList.toggle('hidden', !state.isPlaying);
+      document.getElementById('center-icon-play').classList.toggle('hidden', state.isPlaying);
+      document.getElementById('center-icon-pause').classList.toggle('hidden', !state.isPlaying);
+    }
+
+    function updateScrubber(relSec, totalSec) {
+      const scrub = document.getElementById('timeline-scrubber');
+      const tot = Math.max(1, Math.min(MAX_DURATION_SEC, totalSec || 60));
+      scrub.max = String(tot);
+      scrub.value = String(Math.max(0, Math.min(tot, relSec || 0)));
+      document.getElementById('time-current').textContent = formatTime(relSec || 0);
+      document.getElementById('time-total').textContent = formatTime(tot);
+    }
+
+    function updateTtsLiveCaption() {
+      document.getElementById('tts-live-caption-text').textContent = currentSentence().en || '';
+    }
+
+    function syncActiveSentenceByTime(absTime) {
+      if (state.isPinned) return;
+      const l = currentLesson();
+      const idx = l.sentences.findIndex(s => absTime >= s.start && absTime < s.end);
+      if (idx !== -1 && idx !== state.currentSentenceIdx) {
+        state.currentSentenceIdx = idx;
+        renderSubtitles();
+        updateTtsLiveCaption();
+      }
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderAll() {
+      renderSubtitles();
+      renderDictation();
+      renderShadowing();
+      renderQueue();
+      updateSaveButtonUI();
+    }
+
+    function getChunkInfo() {
+      const l = currentLesson();
+      const dur = (l.rangeEnd || 60) - (l.rangeStart || 0);
+      const useChunks = dur >= CHUNK_SEC || l.sentences.length > 40;
+      if (!useChunks) return { useChunks: false, items: l.sentences.map((s, idx) => ({ s, idx })), totalPages: 1 };
+      const pageSize = 20;
+      const totalPages = Math.max(1, Math.ceil(l.sentences.length / pageSize));
+      const safePage = Math.max(0, Math.min(state.chunkPage, totalPages - 1));
+      state.chunkPage = safePage;
+      const start = safePage * pageSize;
+      const items = l.sentences.slice(start, start + pageSize).map((s, k) => ({ s, idx: start + k }));
+      return { useChunks: true, items, totalPages, safePage };
+    }
+
+    function renderSubtitles() {
+      const l = currentLesson();
+      document.getElementById('sub-lesson-title').textContent = l.title;
+      const listEl = document.getElementById('subtitles-list');
+      const { useChunks, items, totalPages, safePage } = getChunkInfo();
+
+      // Chunk jump chips
+      const chipBar = document.getElementById('chunk-jump-bar');
+      const pager = document.getElementById('chunk-pager');
+      if (useChunks) {
+        chipBar.classList.remove('hidden');
+        pager.classList.remove('hidden');
+        const dur = Math.min(MAX_DURATION_SEC, (l.rangeEnd || 60) - (l.rangeStart || 0));
+        const chipCount = Math.ceil(dur / CHUNK_SEC);
+        chipBar.innerHTML = '';
+        for (let i = 0; i < chipCount; i++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]';
+          btn.textContent = `${i * 10}~${(i + 1) * 10}분`;
+          btn.onclick = () => {
+            const targetTime = (l.rangeStart || 0) + i * CHUNK_SEC;
+            const targetIdx = Math.max(0, l.sentences.findIndex(x => x.start >= targetTime));
+            state.currentSentenceIdx = targetIdx;
+            state.chunkPage = Math.floor(targetIdx / 20);
+            renderSubtitles();
+          };
+          chipBar.appendChild(btn);
+        }
+        document.getElementById('chunk-pager-info').textContent = `${safePage + 1} / ${totalPages}`;
+        document.getElementById('btn-chunk-prev').disabled = safePage <= 0;
+        document.getElementById('btn-chunk-next').disabled = safePage >= totalPages - 1;
+      } else {
+        chipBar.classList.add('hidden');
+        pager.classList.add('hidden');
+      }
+
+      listEl.innerHTML = '';
+      items.forEach(({ s, idx }) => {
+        const isActive = idx === state.currentSentenceIdx;
+        const card = document.createElement('div');
+        card.id = `sent-card-${idx}`;
+        card.className = isActive
+          ? 'rounded-2xl bg-[#d9f2f7] px-4 py-3.5 shadow-sm border border-[#bce6ef] transition'
+          : 'rounded-2xl bg-transparent hover:bg-white/70 px-4 py-2.5 transition cursor-pointer';
+
+        const enWrap = document.createElement('div');
+        enWrap.className = 'font-en font-extrabold tracking-tight leading-relaxed text-[#1f2937]';
+        enWrap.style.fontSize = `${state.fontSize}px`;
+
+        const words = String(s.en || '').split(/\s+/).filter(Boolean);
+        words.forEach((w, wIdx) => {
+          const span = document.createElement('span');
+          const cIdx = wIdx % 3;
+          span.textContent = w;
+          span.className = `hl-word hl-c${cIdx} ${state.showHl ? '' : 'no-hl'}`;
+          span.dataset.sent = String(idx);
+          span.dataset.widx = String(wIdx);
+          if (isActive && state.spokenWordIdx === wIdx) {
+            span.classList.add(`is-spoken-c${cIdx}`);
+          }
+          span.onclick = (e) => {
+            e.stopPropagation();
+            openWordPopover(w);
+          };
+          enWrap.appendChild(span);
+          enWrap.appendChild(document.createTextNode(' '));
+        });
+
+        card.appendChild(enWrap);
+
+        if (state.showKo && s.ko) {
+          const koP = document.createElement('p');
+          koP.className = isActive
+            ? 'mt-2 text-[14px] text-[#334155] font-medium leading-relaxed'
+            : 'mt-1 text-[13px] text-[#64748b] leading-relaxed';
+          koP.textContent = s.ko;
+          card.appendChild(koP);
+        }
+
+        card.onclick = () => {
+          state.currentSentenceIdx = idx;
+          renderAll();
+          if (l.sourceType === 'extsync') {
+            state.extSyncTime = s.start || 0;
+            updateExtSyncUI();
+            startExtSyncTimer();
+          } else if (l.sourceType === 'direct' || l.sourceType === 'local') {
+            try {
+              const el = getActiveNativeEl();
+              el.currentTime = s.start || 0;
+              el.play();
+              state.isPlaying = true;
+              updatePlayIcons();
+            } catch (e) {}
+          } else if (l.sourceType === 'tts') {
+            playCurrentTtsSentence();
+          }
+        };
+
+        listEl.appendChild(card);
+      });
+    }
+
+    function renderSubtitlesActiveHighlights() {
+      const nodes = document.querySelectorAll('#subtitles-list .hl-word');
+      nodes.forEach(n => {
+        const sIdx = Number(n.dataset.sent);
+        const wIdx = Number(n.dataset.widx);
+        const cIdx = wIdx % 3;
+        n.classList.remove('is-spoken-c0', 'is-spoken-c1', 'is-spoken-c2');
+        if (sIdx === state.currentSentenceIdx && wIdx === state.spokenWordIdx) {
+          n.classList.add(`is-spoken-c${cIdx}`);
+        }
+      });
+    }
+
+    // ==================== WORD POPOVER ====================
+    function openWordPopover(rawWord) {
+      const clean = String(rawWord || '').replace(/^[^a-zA-Z0-9']+|[^a-zA-Z0-9']+$/g, '');
+      if (!clean) return;
+      state.activeWord = clean;
+      document.getElementById('wp-word').textContent = clean;
+      const meaning = MINI_DICT[clean.toLowerCase()] || '내장 사전에 없는 단어입니다. 발음을 듣고 문맥으로 익혀 보세요!';
+      document.getElementById('wp-meaning').textContent = meaning;
+      document.getElementById('word-popover').classList.remove('hidden');
+    }
+
+    // ==================== DICTATION TAB ====================
+    function renderDictation() {
+      const l = currentLesson();
+      const s = currentSentence();
+      document.getElementById('dict-progress').textContent = `${state.currentSentenceIdx + 1} / ${l.sentences.length}`;
+      document.getElementById('dict-ko-hint').textContent = s.ko || '(한국어 해석 없음)';
+      document.getElementById('dict-hint-box').classList.add('hidden');
+      document.getElementById('dict-result-box').classList.add('hidden');
+      document.getElementById('dict-completed-count').textContent = `완료 ${Object.keys(state.dictCompleted).length}문장`;
+
+      const isBlank = state.dictMode === 'blank';
+      document.getElementById('dict-blank-area').classList.toggle('hidden', !isBlank);
+      document.getElementById('dict-full-area').classList.toggle('hidden', isBlank);
+      document.getElementById('dict-mode-blank').className = isBlank
+        ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-[#0b62f5] text-white'
+        : 'px-3 py-1.5 rounded-full text-xs font-semibold bg-[#f1ede5] text-[#475569]';
+      document.getElementById('dict-mode-full').className = !isBlank
+        ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-[#0b62f5] text-white'
+        : 'px-3 py-1.5 rounded-full text-xs font-semibold bg-[#f1ede5] text-[#475569]';
+
+      if (isBlank) {
+        const area = document.getElementById('dict-blank-area');
+        area.innerHTML = '';
+        const words = String(s.en || '').split(/\s+/).filter(Boolean);
+        words.forEach((w, i) => {
+          const clean = w.replace(/[^a-zA-Z0-9']/g, '');
+          if (i % 3 === 1 && clean.length >= 2) {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.dataset.answer = clean.toLowerCase();
+            inp.style.width = `${Math.max(4, clean.length + 1)}ch`;
+            inp.className = 'dict-blank-input font-en text-[16px] font-bold px-1.5 py-0.5 border-b-2 border-[#0b62f5] bg-sky-50 rounded text-center focus:outline-none';
+            area.appendChild(inp);
+          } else {
+            const sp = document.createElement('span');
+            sp.textContent = w;
+            area.appendChild(sp);
+          }
+        });
+      } else {
+        document.getElementById('dict-full-input').value = '';
+      }
+    }
+
+    function checkDictation() {
+      const s = currentSentence();
+      const box = document.getElementById('dict-result-box');
+      box.classList.remove('hidden');
+
+      if (state.dictMode === 'blank') {
+        const inputs = Array.from(document.querySelectorAll('.dict-blank-input'));
+        let right = 0;
+        const details = inputs.map(inp => {
+          const ans = inp.dataset.answer;
+          const user = inp.value.trim().toLowerCase().replace(/[^a-z0-9']/g, '');
+          const ok = user === ans;
+          if (ok) right += 1;
+          return ok
+            ? `<span class="text-emerald-700 font-bold">${ans}</span>`
+            : `<span class="text-rose-600 line-through">${inp.value || '(빈칸)'}</span> → <span class="text-emerald-700 font-bold">${ans}</span>`;
+        });
+        const pct = inputs.length ? Math.round((right / inputs.length) * 100) : 100;
+        if (pct >= 80) state.dictCompleted[`${currentLesson().id}-${state.currentSentenceIdx}`] = true;
+        box.className = pct >= 80 ? 'rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-sm space-y-1.5' : 'rounded-xl p-3 border bg-rose-50 border-rose-200 text-sm space-y-1.5';
+        box.innerHTML = `<div class="font-extrabold">정확도 ${pct}% (${right}/${inputs.length})</div><div class="font-en text-xs leading-relaxed">${details.join(' · ')}</div>`;
+      } else {
+        const ansWords = String(s.en || '').split(/\s+/).filter(Boolean);
+        const userWords = document.getElementById('dict-full-input').value.trim().split(/\s+/).filter(Boolean);
+        let match = 0;
+        const html = ansWords.map((w, i) => {
+          const cleanA = w.toLowerCase().replace(/[^a-z0-9']/g, '');
+          const cleanU = (userWords[i] || '').toLowerCase().replace(/[^a-z0-9']/g, '');
+          if (cleanA === cleanU) {
+            match += 1;
+            return `<span class="text-emerald-700 font-bold">${w}</span>`;
+          }
+          return `<span class="text-rose-600 font-bold underline">${w}</span>`;
+        }).join(' ');
+        const pct = ansWords.length ? Math.round((match / ansWords.length) * 100) : 0;
+        if (pct >= 80) state.dictCompleted[`${currentLesson().id}-${state.currentSentenceIdx}`] = true;
+        box.className = pct >= 80 ? 'rounded-xl p-3 border bg-emerald-50 border-emerald-200 text-sm space-y-1.5' : 'rounded-xl p-3 border bg-rose-50 border-rose-200 text-sm space-y-1.5';
+        box.innerHTML = `<div class="font-extrabold">정확도 ${pct}%</div><div class="font-en text-sm leading-relaxed">${html}</div>`;
+      }
+      document.getElementById('dict-completed-count').textContent = `완료 ${Object.keys(state.dictCompleted).length}문장`;
+    }
+
+    // ==================== SHADOWING TAB ====================
+    let showLinking = true;
+    function getActiveShadowPause() {
+      const active = document.querySelector('.shad-pause-btn.is-active');
+      return active ? Number(active.dataset.pause || 0) : 0;
+    }
+
+    function renderShadowing() {
+      const l = currentLesson();
+      const s = currentSentence();
+      document.getElementById('shad-index-label').textContent = `문장 ${state.currentSentenceIdx + 1} / ${l.sentences.length}`;
+      document.getElementById('shad-speed-badge').textContent = `${state.speed}x`;
+      document.getElementById('shad-ko-text').textContent = s.ko || '';
+      const enEl = document.getElementById('shad-en-text');
+      if (showLinking) {
+        enEl.innerHTML = String(s.en || '').split(/\s+/).map((w, i) =>
+          i % 2 === 0 ? `<span>${w}</span>` : `<span class="underline decoration-sky-400 decoration-2 underline-offset-4">${w}</span>`
+        ).join(' <span class="text-sky-500 text-base">‿</span> ');
+      } else {
+        enEl.textContent = s.en || '';
+      }
+    }
+
+    function toggleRecording() {
+      const btn = document.getElementById('btn-rec-toggle');
+      const msg = document.getElementById('rec-status-msg');
+      const timerEl = document.getElementById('rec-timer');
+
+      if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+        state.mediaRecorder.stop();
+        clearInterval(state.recTimer);
+        timerEl.classList.add('hidden');
+        btn.textContent = '내 목소리 녹음 시작';
+        btn.className = 'py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-sm transition';
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        msg.textContent = '이 환경(브라우저 또는 미리보기)에서는 마이크 녹음을 지원하지 않습니다.';
+        return;
+      }
+
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        state.recChunks = [];
+        const mr = new MediaRecorder(stream);
+        state.mediaRecorder = mr;
+        mr.ondataavailable = e => { if (e.data.size > 0) state.recChunks.push(e.data); };
+        mr.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(state.recChunks, { type: 'audio/webm' });
+          if (state.recObjectUrl) URL.revokeObjectURL(state.recObjectUrl);
+          state.recObjectUrl = URL.createObjectURL(blob);
+          document.getElementById('rec-audio').src = state.recObjectUrl;
+          document.getElementById('rec-playback-wrap').classList.remove('hidden');
+          msg.textContent = '녹음 완료! 아래 재생 버튼으로 원본과 비교해 보세요.';
+        };
+        mr.start();
+        state.recSeconds = 0;
+        timerEl.textContent = '● 0:00';
+        timerEl.classList.remove('hidden');
+        state.recTimer = setInterval(() => {
+          state.recSeconds += 1;
+          timerEl.textContent = `● ${formatTime(state.recSeconds)}`;
+        }, 1000);
+        btn.textContent = '녹음 정지';
+        btn.className = 'py-3 rounded-xl bg-[#1f2937] text-white text-xs font-bold shadow-sm transition';
+        msg.textContent = '녹음 중입니다. 문장을 소리 내어 따라 읽어 보세요!';
+      }).catch(() => {
+        msg.textContent = '마이크 권한이 거부되었거나 장치를 찾을 수 없습니다.';
+      });
+    }
+
+    // ==================== QUEUE / BOOKMARKS / VOCAB ====================
+    function renderQueue() {
+      const pl = document.getElementById('playlist-container');
+      pl.innerHTML = '';
+      state.lessons.forEach((l, idx) => {
+        const active = idx === state.currentLessonIdx;
+        const card = document.createElement('div');
+        card.className = active
+          ? 'bg-[#d9f2f7] border border-[#9fdce8] rounded-2xl p-3 flex items-center justify-between gap-2'
+          : 'bg-white border border-[#e8e1d6] rounded-2xl p-3 flex items-center justify-between gap-2';
+        const info = document.createElement('div');
+        info.className = 'min-w-0 flex-1 cursor-pointer';
+        const badge = l.needsReselect ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">재선택 필요</span>' : '';
+        info.innerHTML = `
+          <div class="text-xs font-extrabold text-[#1f2937] truncate">${l.title}${badge}</div>
+          <div class="text-[11px] text-[#64748b] mt-0.5">${l.sourceLabel || '내장 음성'} · ${l.sentences.length}문장 · ${formatTime((l.rangeEnd || 60) - (l.rangeStart || 0))}</div>
+        `;
+        info.onclick = () => {
+          state.currentLessonIdx = idx;
+          state.currentSentenceIdx = 0;
+          state.chunkPage = 0;
+          mountCurrentLessonMedia();
+          switchTab('subtitles');
+          renderAll();
+        };
+        card.appendChild(info);
+
+        if (!l.isBuiltIn) {
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-bold';
+          del.textContent = '삭제';
+          del.onclick = () => {
+            state.lessons.splice(idx, 1);
+            if (state.currentLessonIdx >= state.lessons.length) state.currentLessonIdx = 0;
+            saveCustomLessons();
+            mountCurrentLessonMedia();
+            renderAll();
+            showToast('목록에서 삭제했습니다.');
+          };
+          card.appendChild(del);
+        }
+        pl.appendChild(card);
+      });
+
+      // Bookmarks
+      const bmWrap = document.getElementById('bookmarks-container');
+      document.getElementById('bm-count').textContent = String(state.bookmarks.length);
+      bmWrap.innerHTML = state.bookmarks.length ? '' : '<p class="text-xs text-[#64748b] bg-white/70 rounded-xl p-3 border border-[#ebe4d9]">저장한 문장이 아직 없습니다. 하단 [문장 저장]을 눌러 보세요.</p>';
+      state.bookmarks.forEach((b, i) => {
+        const row = document.createElement('div');
+        row.className = 'bg-white border border-[#e8e1d6] rounded-xl p-3 space-y-1';
+        row.innerHTML = `
+          <div class="font-en text-xs font-bold text-[#1f2937]">${b.en}</div>
+          <div class="text-[11px] text-[#64748b]">${b.ko || ''}</div>
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" class="bm-speak px-2 py-1 rounded bg-[#1f2937] text-white text-[10px] font-bold">듣기</button>
+            <button type="button" class="bm-del px-2 py-1 rounded bg-rose-50 text-rose-600 text-[10px] font-bold">삭제</button>
+          </div>
+        `;
+        row.querySelector('.bm-speak').onclick = () => speakText(b.en);
+        row.querySelector('.bm-del').onclick = () => {
+          state.bookmarks.splice(i, 1);
+          safeSetStorage(STORAGE_KEY_BOOKMARKS, state.bookmarks);
+          renderQueue();
+          updateSaveButtonUI();
+        };
+        bmWrap.appendChild(row);
+      });
+
+      // Vocab
+      const vcWrap = document.getElementById('vocab-container');
+      document.getElementById('vocab-count').textContent = String(state.vocab.length);
+      vcWrap.innerHTML = state.vocab.length ? '' : '<p class="text-xs text-[#64748b]">자막 단어를 클릭해 저장해 보세요.</p>';
+      state.vocab.forEach((w, i) => {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#e2dbd0] text-xs font-bold text-[#1f2937]';
+        chip.innerHTML = `${w} <button type="button" class="text-rose-500 font-extrabold">×</button>`;
+        chip.querySelector('button').onclick = () => {
+          state.vocab.splice(i, 1);
+          safeSetStorage(STORAGE_KEY_VOCAB, state.vocab);
+          renderQueue();
+        };
+        vcWrap.appendChild(chip);
+      });
+    }
+
+    function updateSaveButtonUI() {
+      const s = currentSentence();
+      const saved = state.bookmarks.some(b => b.en === s.en);
+      const icon = document.getElementById('act-save-icon');
+      icon.setAttribute('fill', saved ? '#0b62f5' : 'none');
+      icon.setAttribute('stroke', saved ? '#0b62f5' : 'currentColor');
+    }
+
+    // ==================== ADD MEDIA FORM MOUNT ====================
+    function mountAddForm(slotId, closeModalOnSubmit) {
+      const slot = document.getElementById(slotId);
+      const tpl = document.getElementById('add-form-template');
+      if (!slot || !tpl) return;
+      const node = tpl.content.cloneNode(true);
+      slot.innerHTML = '';
+      slot.appendChild(node);
+
+      const form = slot.querySelector('.add-form');
+      let srcMode = 'youtube';
+      let selectedLocalFile = null;
+
+      const tabs = form.querySelectorAll('.af-src-tab');
+      const ytPane = form.querySelector('.af-pane-youtube');
+      const dirPane = form.querySelector('.af-pane-direct');
+      const locPane = form.querySelector('.af-pane-local');
+
+      const switchSrc = (m) => {
+        srcMode = m;
+        tabs.forEach(t => {
+          const active = t.dataset.src === m;
+          t.className = active
+            ? 'af-src-tab py-1.5 rounded-lg bg-white text-[#0b62f5] shadow-sm'
+            : 'af-src-tab py-1.5 rounded-lg text-[#64748b]';
+        });
+        ytPane.classList.toggle('hidden', m !== 'youtube');
+        dirPane.classList.toggle('hidden', m !== 'direct');
+        locPane.classList.toggle('hidden', m !== 'local');
+      };
+      tabs.forEach(t => { t.onclick = () => switchSrc(t.dataset.src); });
+
+      const ytInput = form.querySelector('.af-yt-input');
+      const ytHint = form.querySelector('.af-yt-hint');
+      const startInp = form.querySelector('.af-start-input');
+      const endInp = form.querySelector('.af-end-input');
+      const rangeTot = form.querySelector('.af-range-total');
+      const titleInp = form.querySelector('.af-title-input');
+      const srtInp = form.querySelector('.af-srt-input');
+      const trInp = form.querySelector('.af-transcript-input');
+
+      const updateRangeLabel = () => {
+        const s = parseTimeInput(startInp.value);
+        let e = parseTimeInput(endInp.value);
+        if (e <= s) e = Math.min(MAX_DURATION_SEC, s + 60);
+        rangeTot.textContent = `총 ${formatTime(Math.min(MAX_DURATION_SEC, e - s))}`;
+      };
+      startInp.oninput = updateRangeLabel;
+      endInp.oninput = updateRangeLabel;
+
+      ytInput.oninput = () => {
+        const parsed = parseYouTubeUrl(ytInput.value);
+        if (parsed.id) {
+          ytHint.textContent = `인식됨: ID ${parsed.id}`;
+          ytHint.className = 'af-yt-hint text-[11px] text-emerald-700 font-bold';
+          if (parsed.start > 0) startInp.value = formatTime(parsed.start);
+          if (parsed.end > parsed.start) endInp.value = formatTime(parsed.end);
+          updateRangeLabel();
+        } else if (parsed.nonYtUrl) {
+          ytHint.textContent = 'YouTube 주소가 아닙니다. 일반 웹/SNS 링크는 재생이 거부되므로 [직접 URL] 또는 [내 기기 파일]을 이용하세요.';
+          ytHint.className = 'af-yt-hint text-[11px] text-rose-600 font-semibold';
+        } else {
+          ytHint.textContent = '';
+        }
+      };
+
+      form.querySelector('.af-file-input').onchange = (e) => {
+        selectedLocalFile = e.target.files?.[0] || null;
+        if (selectedLocalFile) {
+          form.querySelector('.af-file-hint').textContent = `선택됨: ${selectedLocalFile.name}`;
+          if (!titleInp.value.trim()) titleInp.value = selectedLocalFile.name.replace(/\.[^.]+$/, '');
+        }
+      };
+
+      srtInp.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          trInp.value = String(reader.result || '');
+          showToast(`${file.name} 자막을 불러왔습니다.`);
+        };
+        reader.readAsText(file, 'utf-8');
+      };
+
+      form.querySelector('.af-submit-btn').onclick = () => {
+        const rStart = parseTimeInput(startInp.value);
+        let rEnd = parseTimeInput(endInp.value);
+        if (rEnd <= rStart) rEnd = Math.min(MAX_DURATION_SEC, rStart + 600);
+        rEnd = Math.min(rStart + MAX_DURATION_SEC, rEnd);
+
+        const sentences = parseSrtOrTextTranscript(trInp.value, rStart, rEnd);
+        let newLesson = null;
+
+        if (srcMode === 'youtube') {
+          const parsed = parseYouTubeUrl(ytInput.value);
+          if (!parsed.id) {
+            showToast('올바른 YouTube 주소 또는 11자리 영상 ID를 입력해 주세요.');
+            return;
+          }
+          newLesson = {
+            id: 'yt-' + Date.now(),
+            isBuiltIn: false,
+            title: titleInp.value.trim() || `YouTube 쉐도잉 (${parsed.id})`,
+            sourceType: 'youtube',
+            sourceLabel: 'YouTube',
+            youtubeId: parsed.id,
+            rangeStart: rStart,
+            rangeEnd: rEnd,
+            sentences
+          };
+        } else if (srcMode === 'direct') {
+          const url = form.querySelector('.af-direct-input').value.trim();
+          if (!/^https?:\/\/.+/i.test(url)) {
+            showToast('http:// 또는 https:// 로 시작하는 미디어 주소를 입력해 주세요.');
+            return;
+          }
+          const isAudio = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i.test(url);
+          newLesson = {
+            id: 'dir-' + Date.now(),
+            isBuiltIn: false,
+            title: titleInp.value.trim() || '직접 URL 쉐도잉',
+            sourceType: 'direct',
+            sourceLabel: isAudio ? '직접 오디오' : '직접 비디오',
+            mediaUrl: url,
+            isAudio,
+            rangeStart: rStart,
+            rangeEnd: rEnd,
+            sentences
+          };
+        } else {
+          if (!selectedLocalFile) {
+            showToast('내 기기에서 영상 또는 음성 파일을 선택해 주세요.');
+            return;
+          }
+          const blobUrl = URL.createObjectURL(selectedLocalFile);
+          const isAudio = selectedLocalFile.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg)$/i.test(selectedLocalFile.name);
+          newLesson = {
+            id: 'loc-' + Date.now(),
+            isBuiltIn: false,
+            title: titleInp.value.trim() || selectedLocalFile.name.replace(/\.[^.]+$/, ''),
+            sourceType: 'local',
+            sourceLabel: '내 기기 파일',
+            mediaUrl: blobUrl,
+            isAudio,
+            rangeStart: rStart,
+            rangeEnd: rEnd,
+            sentences
+          };
+        }
+
+        state.lessons.push(newLesson);
+        state.currentLessonIdx = state.lessons.length - 1;
+        state.currentSentenceIdx = 0;
+        state.chunkPage = 0;
+        saveCustomLessons();
+        mountCurrentLessonMedia();
+        switchTab('subtitles');
+        renderAll();
+        if (closeModalOnSubmit) document.getElementById('add-media-modal').classList.add('hidden');
+        showToast('학습 목록에 추가되었습니다!');
+      };
+    }
+
+    // ==================== TAB SWITCHING ====================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-tab flex-1 py-3 text-[15px] font-bold border-b-[3px] border-[#0b62f5] text-[#0b62f5] transition'
+          : 'nav-tab flex-1 py-3 text-[15px] font-semibold border-b-[3px] border-transparent text-[#64748b] transition';
+      });
+      ['subtitles', 'dictation', 'shadowing', 'queue'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      if (tab === 'dictation') renderDictation();
+      if (tab === 'shadowing') renderShadowing();
+      if (tab === 'queue') renderQueue();
+    }
+
+    // ==================== EVENT BINDING ====================
+    function bindEvents() {
+      // Tabs
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.onclick = () => switchTab(btn.dataset.tab);
+      });
+
+      // Play / pause
+      document.getElementById('btn-play-pause').onclick = togglePlayPause;
+      document.getElementById('btn-center-play').onclick = togglePlayPause;
+
+      // Speed cycle
+      document.getElementById('btn-speed').onclick = () => {
+        const idx = SPEED_STEPS.indexOf(state.speed);
+        state.speed = SPEED_STEPS[(idx + 1) % SPEED_STEPS.length];
+        document.getElementById('btn-speed').textContent = `${state.speed}x`;
+        document.getElementById('shad-speed-badge').textContent = `${state.speed}x`;
+        const l = currentLesson();
+        if (l.sourceType === 'direct' || l.sourceType === 'local') {
+          try { getActiveNativeEl().playbackRate = state.speed; } catch (e) {}
+        }
+        showToast(`재생 속도: ${state.speed}x`);
+      };
+
+      // Timeline scrubber
+      document.getElementById('timeline-scrubber').oninput = (e) => {
+        const rel = Number(e.target.value) || 0;
+        const l = currentLesson();
+        const absT = (l.rangeStart || 0) + rel;
+        if (l.sourceType === 'extsync') {
+          state.extSyncTime = absT;
+          updateExtSyncUI();
+        } else if (l.sourceType === 'direct' || l.sourceType === 'local') {
+          try { getActiveNativeEl().currentTime = absT; } catch (err) {}
+        } else {
+          const idx = l.sentences.findIndex(s => absT >= s.start && absT < s.end);
+          if (idx !== -1) {
+            state.currentSentenceIdx = idx;
+            renderAll();
+          }
+          document.getElementById('time-current').textContent = formatTime(rel);
+        }
+      };
+
+      // Subtitles toolbar
+      document.getElementById('toggle-ko').onclick = (e) => {
+        state.showKo = !state.showKo;
+        e.target.textContent = state.showKo ? '해석 ON' : '해석 OFF';
+        e.target.className = state.showKo
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0b62f5] text-white transition'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#64748b] transition';
+        renderSubtitles();
+      };
+      document.getElementById('toggle-hl').onclick = (e) => {
+        state.showHl = !state.showHl;
+        e.target.textContent = state.showHl ? '형광펜 ON' : '형광펜 OFF';
+        renderSubtitles();
+      };
+      document.getElementById('btn-font-down').onclick = () => {
+        state.fontSize = Math.max(15, state.fontSize - 2);
+        renderSubtitles();
+      };
+      document.getElementById('btn-font-up').onclick = () => {
+        state.fontSize = Math.min(26, state.fontSize + 2);
+        renderSubtitles();
+      };
+      document.getElementById('btn-jump-active').onclick = () => {
+        state.chunkPage = Math.floor(state.currentSentenceIdx / 20);
+        renderSubtitles();
+        const card = document.getElementById(`sent-card-${state.currentSentenceIdx}`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      document.getElementById('btn-chunk-prev').onclick = () => { state.chunkPage = Math.max(0, state.chunkPage - 1); renderSubtitles(); };
+      document.getElementById('btn-chunk-next').onclick = () => { state.chunkPage += 1; renderSubtitles(); };
+
+      // Bottom 5 action buttons
+      document.getElementById('act-pin').onclick = (e) => {
+        state.isPinned = !state.isPinned;
+        e.currentTarget.classList.toggle('text-[#0b62f5]', state.isPinned);
+        e.currentTarget.classList.toggle('bg-blue-50', state.isPinned);
+        showToast(state.isPinned ? '현재 문장을 고정했습니다.' : '문장 고정을 해제했습니다.');
+      };
+
+      document.getElementById('act-explain').onclick = () => {
+        const s = currentSentence();
+        document.getElementById('ex-en').textContent = s.en || '';
+        document.getElementById('ex-ko').textContent = s.ko || '';
+        document.getElementById('ex-tip').textContent = s.tip || '주요 동사와 전치사 결합, 연음에 주의하며 소리 내어 3번 따라 읽어 보세요.';
+        const vocabBox = document.getElementById('ex-vocab');
+        vocabBox.innerHTML = '';
+        const matched = String(s.en || '').split(/\s+/)
+          .map(w => w.toLowerCase().replace(/[^a-z']/g, ''))
+          .filter((w, i, arr) => MINI_DICT[w] && arr.indexOf(w) === i);
+        (matched.length ? matched : []).forEach(w => {
+          const sp = document.createElement('span');
+          sp.className = 'px-2.5 py-1 rounded-full bg-[#faf7f2] border border-[#e5dfd3] text-xs font-semibold text-[#334155]';
+          sp.textContent = `${w}: ${MINI_DICT[w]}`;
+          vocabBox.appendChild(sp);
+        });
+        if (!matched.length) vocabBox.innerHTML = '<span class="text-xs text-[#64748b]">단어를 직접 탭해 발음과 뜻을 확인해 보세요.</span>';
+        document.getElementById('explain-sheet').classList.remove('hidden');
+      };
+      document.getElementById('btn-close-explain').onclick = () => document.getElementById('explain-sheet').classList.add('hidden');
+
+      document.getElementById('act-repeat').onclick = (e) => {
+        state.repeatMode = (state.repeatMode + 1) % 3;
+        state.repeatCounter = 0;
+        const badge = document.getElementById('repeat-badge');
+        if (state.repeatMode === 0) {
+          badge.classList.add('hidden');
+          e.currentTarget.classList.remove('text-[#0b62f5]');
+          showToast('반복: 끄기');
+        } else if (state.repeatMode === 1) {
+          badge.classList.remove('hidden');
+          badge.textContent = '1';
+          e.currentTarget.classList.add('text-[#0b62f5]');
+          showToast('반복: 1문장 무한 반복');
+        } else {
+          badge.classList.remove('hidden');
+          badge.textContent = '3';
+          e.currentTarget.classList.add('text-[#0b62f5]');
+          showToast('반복: 3회 반복');
+        }
+      };
+
+      document.getElementById('act-save').onclick = () => {
+        const s = currentSentence();
+        const idx = state.bookmarks.findIndex(b => b.en === s.en);
+        if (idx === -1) {
+          state.bookmarks.unshift({ en: s.en, ko: s.ko });
+          showToast('문장을 저장했습니다.');
+        } else {
+          state.bookmarks.splice(idx, 1);
+          showToast('저장한 문장에서 삭제했습니다.');
+        }
+        safeSetStorage(STORAGE_KEY_BOOKMARKS, state.bookmarks);
+        updateSaveButtonUI();
+        if (state.activeTab === 'queue') renderQueue();
+      };
+
+      document.getElementById('act-report').onclick = () => {
+        const s = currentSentence();
+        document.getElementById('edit-en-input').value = s.en || '';
+        document.getElementById('edit-ko-input').value = s.ko || '';
+        document.getElementById('report-sheet').classList.remove('hidden');
+      };
+      document.getElementById('btn-close-report').onclick = () => document.getElementById('report-sheet').classList.add('hidden');
+
+      // Sync nudge inside report sheet
+      document.querySelectorAll('.sync-nudge-btn').forEach(btn => {
+        btn.onclick = () => {
+          const delta = Number(btn.dataset.sync || 0);
+          const l = currentLesson();
+          l.sentences.forEach(s => {
+            s.start = Math.max(0, s.start + delta);
+            s.end = Math.max(s.start + 1, s.end + delta);
+          });
+          saveCustomLessons();
+          showToast(`전체 자막 타이밍을 ${delta > 0 ? '+' : ''}${delta}초 조정했습니다.`);
+        };
+      });
+
+      document.getElementById('btn-stamp-current-time').onclick = () => {
+        const l = currentLesson();
+        const t = l.sourceType === 'extsync'
+          ? state.extSyncTime
+          : (l.sourceType === 'direct' || l.sourceType === 'local')
+            ? (getActiveNativeEl().currentTime || 0)
+            : currentSentence().start;
+        l.sentences[state.currentSentenceIdx].start = Math.floor(t);
+        saveCustomLessons();
+        showToast(`이 문장의 시작 시간을 ${formatTime(t)}로 맞췄습니다.`);
+      };
+
+      document.getElementById('btn-save-sentence-edit').onclick = () => {
+        const s = currentSentence();
+        s.en = document.getElementById('edit-en-input').value.trim() || s.en;
+        s.ko = document.getElementById('edit-ko-input').value.trim();
+        saveCustomLessons();
+        renderAll();
+        document.getElementById('report-sheet').classList.add('hidden');
+        showToast('문장을 수정했습니다.');
+      };
+
+      const toggleNoCookie = () => {
+        state.useNoCookie = !state.useNoCookie;
+        const l = currentLesson();
+        if (l.sourceType === 'youtube' && l.youtubeId) {
+          mountYouTubeEngine(l.youtubeId, l.rangeStart || 0, l.rangeEnd || MAX_DURATION_SEC);
+        }
+        showToast(state.useNoCookie ? 'youtube-nocookie.com 으로 전환했습니다.' : 'youtube.com 으로 전환했습니다.');
+      };
+      document.getElementById('btn-yt-toggle-domain').onclick = toggleNoCookie;
+      document.getElementById('btn-report-toggle-nocookie').onclick = toggleNoCookie;
+
+      document.getElementById('btn-copy-status').onclick = () => {
+        const l = currentLesson();
+        safeCopyText(`[영어 쉐도잉 노트]\n강의: ${l.title}\n모드: ${l.sourceType}\n문장: ${currentSentence().en}`);
+      };
+
+      // Switch YouTube -> External Sync
+      const switchToExtSync = () => {
+        const l = currentLesson();
+        if (!l.youtubeId) {
+          showToast('먼저 YouTube 영상을 추가해 주세요.');
+          return;
+        }
+        l.sourceType = 'extsync';
+        l.sourceLabel = '외부 창 동기화';
+        saveCustomLessons();
+        mountCurrentLessonMedia();
+        showToast('외부 창 동기화 타이머 모드로 전환했습니다.');
+      };
+      document.getElementById('btn-yt-to-extsync').onclick = switchToExtSync;
+      document.getElementById('btn-banner-extsync').onclick = switchToExtSync;
+      document.getElementById('btn-banner-local').onclick = () => {
+        document.getElementById('add-media-modal').classList.remove('hidden');
+        const tab = document.querySelector('#modal-add-form-slot .af-src-tab[data-src="local"]');
+        if (tab) tab.click();
+      };
+      document.getElementById('btn-banner-close').onclick = () => document.getElementById('env-notice-banner').classList.add('hidden');
+
+      // External sync nudge buttons
+      document.querySelectorAll('.ext-nudge').forEach(btn => {
+        btn.onclick = () => {
+          const d = Number(btn.dataset.nudge || 0);
+          const l = currentLesson();
+          const rStart = l.rangeStart || 0;
+          const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || MAX_DURATION_SEC);
+          state.extSyncTime = Math.max(rStart, Math.min(rEnd, state.extSyncTime + d));
+          updateExtSyncUI();
+        };
+      });
+      document.getElementById('btn-extsync-tip').onclick = () => {
+        document.getElementById('extsync-tip-panel').classList.toggle('hidden');
+      };
+
+      // Add media modal
+      document.getElementById('btn-open-add-modal').onclick = () => document.getElementById('add-media-modal').classList.remove('hidden');
+      document.getElementById('btn-close-add-modal').onclick = () => document.getElementById('add-media-modal').classList.add('hidden');
+
+      // Word popover
+      document.getElementById('wp-close').onclick = () => document.getElementById('word-popover').classList.add('hidden');
+      document.getElementById('wp-speak').onclick = () => speakText(state.activeWord);
+      document.getElementById('wp-save').onclick = () => {
+        if (state.activeWord && !state.vocab.includes(state.activeWord)) {
+          state.vocab.unshift(state.activeWord);
+          safeSetStorage(STORAGE_KEY_VOCAB, state.vocab);
+          showToast(`'${state.activeWord}' 단어를 저장했습니다.`);
+          if (state.activeTab === 'queue') renderQueue();
+        }
+        document.getElementById('word-popover').classList.add('hidden');
+      };
+
+      // Dictation controls
+      document.getElementById('dict-mode-blank').onclick = () => { state.dictMode = 'blank'; renderDictation(); };
+      document.getElementById('dict-mode-full').onclick = () => { state.dictMode = 'full'; renderDictation(); };
+      document.getElementById('dict-btn-listen').onclick = () => speakText(currentSentence().en);
+      document.getElementById('dict-btn-hint').onclick = () => {
+        const words = String(currentSentence().en || '').split(/\s+/).map(w => w.charAt(0) + '_'.repeat(Math.max(0, w.length - 1))).join(' ');
+        const hb = document.getElementById('dict-hint-box');
+        hb.textContent = `첫 글자 힌트: ${words}`;
+        hb.classList.remove('hidden');
+      };
+      document.getElementById('dict-btn-check').onclick = checkDictation;
+      document.getElementById('dict-prev').onclick = () => {
+        state.currentSentenceIdx = Math.max(0, state.currentSentenceIdx - 1);
+        renderAll();
+      };
+      document.getElementById('dict-next').onclick = () => {
+        state.currentSentenceIdx = Math.min(currentLesson().sentences.length - 1, state.currentSentenceIdx + 1);
+        renderAll();
+      };
+
+      // Shadowing controls
+      document.getElementById('shad-toggle-linking').onclick = (e) => {
+        showLinking = !showLinking;
+        e.target.textContent = showLinking ? '연음·강세 ON' : '연음·강세 OFF';
+        renderShadowing();
+      };
+      document.querySelectorAll('.shad-pause-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.shad-pause-btn').forEach(b => {
+            b.className = 'shad-pause-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/80 text-[#475569]';
+          });
+          btn.className = 'shad-pause-btn is-active px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0b62f5] text-white';
+        };
+      });
+      document.getElementById('btn-rec-toggle').onclick = toggleRecording;
+      document.getElementById('btn-shad-listen-orig').onclick = () => speakText(currentSentence().en);
+      document.getElementById('shad-prev').onclick = () => {
+        state.currentSentenceIdx = Math.max(0, state.currentSentenceIdx - 1);
+        renderAll();
+      };
+      document.getElementById('shad-next').onclick = () => {
+        state.currentSentenceIdx = Math.min(currentLesson().sentences.length - 1, state.currentSentenceIdx + 1);
+        renderAll();
+      };
+
+      // Copy all bookmarks
+      document.getElementById('btn-copy-all-bm').onclick = () => {
+        if (!state.bookmarks.length) { showToast('복사할 저장 문장이 없습니다.'); return; }
+        safeCopyText(state.bookmarks.map(b => `${b.en}\n${b.ko || ''}`).join('\n\n'));
+      };
+    }
+
+    // ==================== BOOTSTRAP ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        initData();
+        mountAddForm('modal-add-form-slot', true);
+        mountAddForm('inline-add-form-slot', false);
+        detectEnvironment();
+        bindEvents();
+        mountCurrentLessonMedia();
+        renderAll();
+      } catch (err) {
+        console.error('Init error:', err);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
