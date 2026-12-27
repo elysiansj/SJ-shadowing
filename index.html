@@ -255,6 +255,7 @@
             <button type="button" id="btn-font-down" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]">A-</button>
             <button type="button" id="btn-font-up" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white border border-[#e2dbd0] text-[#334155]">A+</button>
             <button type="button" id="toggle-autoscroll" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0b62f5] text-white transition">자동 스크롤 ON</button>
+            <span id="app-version" class="px-2 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">v5 전체자막</span>
             <button type="button" id="btn-jump-active" class="ml-auto px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white border border-[#e2dbd0] text-[#475569]">현재 위치로</button>
           </div>
           <!-- 10-minute chunk jump chips (auto shown when duration >= 10m or lines > 40) -->
@@ -376,7 +377,7 @@
 
         <!-- Playlist -->
         <div class="space-y-2.5">
-          <h3 class="text-sm font-extrabold text-[#1f2937] px-0.5">학습 목록</h3>
+          <div class="flex items-center justify-between px-0.5"><h3 class="text-sm font-extrabold text-[#1f2937]">학습 목록</h3><button type="button" id="btn-reset-lessons" class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-600">저장된 영상 초기화</button></div>
           <div id="playlist-container" class="space-y-2"></div>
         </div>
 
@@ -1054,25 +1055,32 @@
         lesson.sentences.every(x => /^\[.*\] Listen & tap/.test(x.en || ''));
     }
 
+    const APP_VERSION = 'v5 전체자막';
     const fullRangeTriedIds = new Set();
-    async function maybeFetchCaptionsForCurrent() {
+    async function maybeFetchCaptionsForCurrent(force) {
       const l = currentLesson();
       if (!l || (l.sourceType !== 'youtube' && l.sourceType !== 'extsync') || !l.youtubeId) return;
-      const start = l.rangeStart || 0;
-      const needsCaptions = isPlaceholderSentences(l);
-      // Legacy lessons were cut at the old 10:00 default (or the old 60:00 cap)
-      // without the user choosing that end. Expand those to the full video.
-      const legacyTruncated = !l.rangeExplicit && !l.fullRangeChecked &&
-        Number.isFinite(l.rangeEnd) && [600, 3600].includes(Math.round(l.rangeEnd - start));
-      if (!needsCaptions && !legacyTruncated) return;
-      if (fullRangeTriedIds.has(l.id)) return;
+      // A user-typed end time is respected; every other saved YouTube lesson
+      // re-fetches the FULL captions each time it is opened. The old check
+      // (rangeEnd exactly 600/3600) missed lessons whose rangeEnd had already
+      // been expanded to the player duration while sentences stayed truncated.
+      if (lessonExplicitEnd(l) && !force) return;
+      if (!force && fullRangeTriedIds.has(l.id)) return;
       fullRangeTriedIds.add(l.id);
+      const start = l.rangeStart || 0;
       const explicitEnd = lessonExplicitEnd(l);
+      const prevCount = (l.sentences || []).length;
+      const prevLast = lessonLastSentenceEnd(l);
+      l.captionNote = '전체 자막을 다시 가져오는 중입니다…';
+      renderSubtitles();
       try {
         const { sentences, label, durationSec } = await fetchYouTubeCaptions(l.youtubeId, start, explicitEnd);
-        if (needsCaptions || sentences.length > (l.sentences || []).length) {
+        const newLast = sentences.reduce((m, x) => Math.max(m, x.end || 0), 0);
+        if (isPlaceholderSentences(l) || sentences.length > prevCount || newLast > prevLast + 5) {
+          const curTime = state.lastKnownTime || (currentSentence().start || start);
           l.sentences = sentences;
-          state.currentSentenceIdx = Math.max(0, Math.min(state.currentSentenceIdx, sentences.length - 1));
+          const idx = sentences.findIndex(x => curTime >= x.start && curTime < x.end);
+          state.currentSentenceIdx = idx === -1 ? Math.max(0, Math.min(state.currentSentenceIdx, sentences.length - 1)) : idx;
           state.chunkPage = Math.floor(state.currentSentenceIdx / 20);
         }
         if (!explicitEnd) {
@@ -1081,19 +1089,19 @@
           l.fullRangeChecked = true;
         }
         l.captionNote = '';
+        l.captionStatus = `전체 자막 확인됨 · ${l.sentences.length}문장 · 마지막 자막 ${formatTime(lessonLastSentenceEnd(l))} · ${APP_VERSION}`;
         l.captionFetchTried = true;
         l.sourceLabel = `YouTube · ${label} 자막`;
         saveCustomLessons();
         renderAll();
         updateScrubber(Math.max(0, (state.lastKnownTime || start) - start), Math.max(1, lessonRangeEnd(l) - start));
-        showToast(legacyTruncated && !needsCaptions
-          ? `전체 길이 자막 ${l.sentences.length}문장으로 늘렸습니다.`
-          : `자막 ${l.sentences.length}문장을 자동으로 가져왔습니다.`);
+        if (l.sentences.length > prevCount) showToast(`전체 길이 자막 ${l.sentences.length}문장으로 늘렸습니다.`);
       } catch (e) {
-        if (needsCaptions) {
-          l.captionNote = `자동자막을 가져오지 못했습니다: ${e.message} 아래 자막 칸에 SRT/텍스트를 붙여넣어 추가할 수도 있습니다.`;
-          renderSubtitles();
-        }
+        // Always surface the failure (previously swallowed for non-placeholder lessons).
+        l.captionStatus = '';
+        l.captionNote = `전체 자막을 가져오지 못했습니다: ${e.message} 아래 '자막 다시 가져오기'를 눌러보세요.`;
+        saveCustomLessons();
+        renderSubtitles();
       }
     }
 
@@ -1662,10 +1670,24 @@
       }
 
       listEl.innerHTML = '';
+      if (l.captionStatus && !l.captionNote) {
+        const st = document.createElement('div');
+        st.className = 'rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold px-3 py-2 leading-relaxed';
+        st.textContent = l.captionStatus;
+        listEl.appendChild(st);
+      }
       if (l.captionNote) {
         const note = document.createElement('div');
         note.className = 'rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold px-3 py-2.5 leading-relaxed';
         note.textContent = l.captionNote;
+        if ((l.sourceType === 'youtube' || l.sourceType === 'extsync') && l.youtubeId) {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'block mt-2 px-3 py-1.5 rounded-lg bg-[#0b62f5] text-white text-[11px] font-bold';
+          retry.textContent = '자막 다시 가져오기';
+          retry.onclick = () => { fullRangeTriedIds.delete(l.id); maybeFetchCaptionsForCurrent(true); };
+          note.appendChild(retry);
+        }
         listEl.appendChild(note);
       }
       items.forEach(({ s, idx }) => {
@@ -2557,6 +2579,18 @@
       };
 
       // Copy all bookmarks
+      document.getElementById('btn-reset-lessons').onclick = () => {
+        if (!window.confirm('저장된 영상 목록을 모두 지울까요? 저장한 문장·단어는 그대로 둡니다.')) return;
+        state.lessons = state.lessons.filter(x => x.isBuiltIn);
+        state.currentLessonIdx = 0;
+        state.currentSentenceIdx = 0;
+        state.chunkPage = 0;
+        fullRangeTriedIds.clear();
+        saveCustomLessons();
+        mountCurrentLessonMedia();
+        renderAll();
+        showToast('저장된 영상 목록을 초기화했습니다. 링크를 다시 넣어보세요.');
+      };
       document.getElementById('btn-copy-all-bm').onclick = () => {
         if (!state.bookmarks.length) { showToast('복사할 저장 문장이 없습니다.'); return; }
         safeCopyText(state.bookmarks.map(b => `${b.en}\n${b.ko || ''}`).join('\n\n'));
