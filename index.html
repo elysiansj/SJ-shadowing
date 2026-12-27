@@ -928,6 +928,122 @@
       return 0;
     }
 
+
+    // ==================== YOUTUBE AUTO CAPTIONS ====================
+    // YouTube timedtext now returns an empty body without a PoToken, so captions
+    // are fetched through public Invidious instances (CORS-enabled API).
+    const CAPTION_INSTANCES = [
+      'https://yt.chocolatemoo53.com',
+      'https://inv.nadeko.net',
+      'https://invidious.nerdvpn.de',
+      'https://invidious.tiekoetter.com'
+    ];
+
+    function decodeCaptionText(t) {
+      const ta = document.createElement('textarea');
+      ta.innerHTML = String(t || '').replace(/<[^>]+>/g, '');
+      return ta.value.replace(/\s+/g, ' ').trim();
+    }
+
+    function parseVttCaptions(vtt) {
+      const items = [];
+      String(vtt || '').replace(/\r/g, '').split(/\n\s*\n/).forEach(block => {
+        const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+        const ti = lines.findIndex(l => l.includes('-->'));
+        if (ti === -1) return;
+        const parts = lines[ti].split('-->');
+        const start = parseSrtTimestamp(parts[0]);
+        const end = parseSrtTimestamp(parts[1]);
+        const text = decodeCaptionText(lines.slice(ti + 1).join(' '));
+        if (!text) return;
+        const prev = items[items.length - 1];
+        if (prev && prev.en === text) { prev.end = Math.max(prev.end, end); return; }
+        items.push({ start, end: Math.max(start + 1, end), en: text, ko: '' });
+      });
+      return items;
+    }
+
+    async function fetchWithTimeout(url, ms) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms || 12000);
+      try { return await fetch(url, { signal: ctrl.signal }); }
+      finally { clearTimeout(timer); }
+    }
+
+    async function fetchYouTubeCaptions(videoId, rangeStart, rangeEnd) {
+      let lastErr = '자막 서버에 연결하지 못했습니다.';
+      for (const base of CAPTION_INSTANCES) {
+        try {
+          const listRes = await fetchWithTimeout(`${base}/api/v1/captions/${encodeURIComponent(videoId)}`, 12000);
+          if (!listRes.ok) { lastErr = `자막 서버 응답 오류 (${listRes.status})`; continue; }
+          const data = await listRes.json();
+          const caps = Array.isArray(data.captions) ? data.captions : [];
+          if (!caps.length) { lastErr = '이 영상에는 자막이 없습니다.'; continue; }
+          const isAuto = c => /auto/i.test(c.label || '');
+          const enCaps = caps.filter(c => String(c.languageCode || '').toLowerCase().startsWith('en'));
+          const en = enCaps.find(c => !isAuto(c)) || enCaps[0];
+          if (!en) { lastErr = '이 영상에는 영어 자막이 없습니다.'; continue; }
+          const capRes = await fetchWithTimeout(base + en.url, 15000);
+          if (!capRes.ok) { lastErr = `자막을 내려받지 못했습니다 (${capRes.status})`; continue; }
+          let sentences = parseVttCaptions(await capRes.text())
+            .filter(x => x.end > rangeStart && x.start < rangeEnd);
+          if (!sentences.length) { lastErr = '선택한 구간 안에 영어 자막이 없습니다. 종료 시간을 늘려 보세요.'; continue; }
+          // Korean track, if the video has one, aligned by time overlap.
+          const ko = caps.find(c => String(c.languageCode || '').toLowerCase().startsWith('ko') && !isAuto(c))
+                  || caps.find(c => String(c.languageCode || '').toLowerCase().startsWith('ko'));
+          if (ko) {
+            try {
+              const koRes = await fetchWithTimeout(base + ko.url, 12000);
+              if (koRes.ok) {
+                const koItems = parseVttCaptions(await koRes.text());
+                sentences.forEach(sent => {
+                  const hit = koItems.find(k => k.start < sent.end && k.end > sent.start);
+                  if (hit) sent.ko = hit.en;
+                });
+              }
+            } catch (e) { /* Korean is optional */ }
+          }
+          return { sentences, label: en.label || 'English' };
+        } catch (e) {
+          lastErr = '자막 서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.';
+        }
+      }
+      throw new Error(lastErr);
+    }
+
+    async function fetchYouTubeTitle(videoId) {
+      try {
+        const res = await fetchWithTimeout(`https://noembed.com/embed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + videoId)}`, 8000);
+        if (res.ok) { const d = await res.json(); if (d && d.title) return d.title; }
+      } catch (e) {}
+      return '';
+    }
+
+    function isPlaceholderSentences(lesson) {
+      return !lesson.sentences || !lesson.sentences.length ||
+        lesson.sentences.every(x => /^\[.*\] Listen & tap/.test(x.en || ''));
+    }
+
+    async function maybeFetchCaptionsForCurrent() {
+      const l = currentLesson();
+      if (!l || l.sourceType !== 'youtube' || !l.youtubeId) return;
+      if (l.captionFetchTried || !isPlaceholderSentences(l)) return;
+      l.captionFetchTried = true;
+      try {
+        const { sentences, label } = await fetchYouTubeCaptions(l.youtubeId, l.rangeStart || 0, l.rangeEnd || MAX_DURATION_SEC);
+        l.sentences = sentences;
+        l.captionNote = '';
+        l.sourceLabel = `YouTube · ${label} 자막`;
+        state.currentSentenceIdx = 0;
+        saveCustomLessons();
+        renderAll();
+        showToast(`자막 ${sentences.length}문장을 자동으로 가져왔습니다.`);
+      } catch (e) {
+        l.captionNote = `자동자막을 가져오지 못했습니다: ${e.message} 아래 자막 칸에 SRT/텍스트를 붙여넣어 추가할 수도 있습니다.`;
+        renderSubtitles();
+      }
+    }
+
     // ==================== INIT DATA ====================
     function initData() {
       const custom = safeGetStorage(STORAGE_KEY_LESSONS, []);
@@ -1007,6 +1123,7 @@
 
       if (l.sourceType === 'youtube' && l.youtubeId) {
         mountYouTubeEngine(l.youtubeId, rStart, rEnd);
+        maybeFetchCaptionsForCurrent();
       } else if (l.sourceType === 'extsync' && l.youtubeId) {
         mountExtSyncEngine(l.youtubeId, rStart);
       } else if ((l.sourceType === 'direct' || l.sourceType === 'local') && l.mediaUrl) {
@@ -1025,6 +1142,7 @@
         rel: '0',
         modestbranding: '1',
         playsinline: '1',
+        autoplay: '1',
         start: String(Math.floor(startSec || 0))
       });
       if (endSec > startSec && endSec <= startSec + MAX_DURATION_SEC) {
@@ -1338,6 +1456,12 @@
       }
 
       listEl.innerHTML = '';
+      if (l.captionNote) {
+        const note = document.createElement('div');
+        note.className = 'rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold px-3 py-2.5 leading-relaxed';
+        note.textContent = l.captionNote;
+        listEl.appendChild(note);
+      }
       items.forEach(({ s, idx }) => {
         const isActive = idx === state.currentSentenceIdx;
         const card = document.createElement('div');
@@ -1734,7 +1858,7 @@
       ytInput.oninput = () => {
         const parsed = parseYouTubeUrl(ytInput.value);
         if (parsed.id) {
-          ytHint.textContent = `인식됨: ID ${parsed.id}`;
+          ytHint.textContent = `인식됨: ID ${parsed.id} · 추가하면 영상과 영어 자동자막을 바로 가져옵니다.`;
           ytHint.className = 'af-yt-hint text-[11px] text-emerald-700 font-bold';
           if (parsed.start > 0) startInp.value = formatTime(parsed.start);
           if (parsed.end > parsed.start) endInp.value = formatTime(parsed.end);
@@ -1766,13 +1890,17 @@
         reader.readAsText(file, 'utf-8');
       };
 
-      form.querySelector('.af-submit-btn').onclick = () => {
+      form.querySelector('.af-submit-btn').onclick = async (ev) => {
+        const submitBtn = ev.currentTarget;
         const rStart = parseTimeInput(startInp.value);
         let rEnd = parseTimeInput(endInp.value);
         if (rEnd <= rStart) rEnd = Math.min(MAX_DURATION_SEC, rStart + 600);
         rEnd = Math.min(rStart + MAX_DURATION_SEC, rEnd);
 
-        const sentences = parseSrtOrTextTranscript(trInp.value, rStart, rEnd);
+        let sentences = parseSrtOrTextTranscript(trInp.value, rStart, rEnd);
+        let captionNote = '';
+        let captionLabel = '';
+        let fetchedTitle = '';
         let newLesson = null;
 
         if (srcMode === 'youtube') {
@@ -1781,15 +1909,36 @@
             showToast('올바른 YouTube 주소 또는 11자리 영상 ID를 입력해 주세요.');
             return;
           }
+          if (!trInp.value.trim()) {
+            const origText = submitBtn.textContent;
+            submitBtn.disabled = true;
+            submitBtn.textContent = '영상과 자동자막 가져오는 중...';
+            try {
+              const [cap, title] = await Promise.all([
+                fetchYouTubeCaptions(parsed.id, rStart, rEnd),
+                titleInp.value.trim() ? Promise.resolve('') : fetchYouTubeTitle(parsed.id)
+              ]);
+              sentences = cap.sentences;
+              captionLabel = cap.label;
+              fetchedTitle = title;
+            } catch (e) {
+              captionNote = `자동자막을 가져오지 못했습니다: ${e.message} 자막 칸에 SRT/텍스트를 붙여넣어 다시 추가할 수도 있습니다.`;
+            } finally {
+              submitBtn.disabled = false;
+              submitBtn.textContent = origText;
+            }
+          }
           newLesson = {
             id: 'yt-' + Date.now(),
             isBuiltIn: false,
-            title: titleInp.value.trim() || `YouTube 쉐도잉 (${parsed.id})`,
+            title: titleInp.value.trim() || fetchedTitle || `YouTube 쉐도잉 (${parsed.id})`,
             sourceType: 'youtube',
-            sourceLabel: 'YouTube',
+            sourceLabel: captionLabel ? `YouTube · ${captionLabel} 자막` : 'YouTube',
             youtubeId: parsed.id,
             rangeStart: rStart,
             rangeEnd: rEnd,
+            captionNote,
+            captionFetchTried: true,
             sentences
           };
         } else if (srcMode === 'direct') {
@@ -1841,7 +1990,7 @@
         switchTab('subtitles');
         renderAll();
         if (closeModalOnSubmit) document.getElementById('add-media-modal').classList.add('hidden');
-        showToast('학습 목록에 추가되었습니다!');
+        showToast(captionNote ? '영상은 추가됐지만 자동자막은 가져오지 못했습니다.' : `학습 목록에 추가되었습니다! 자막 ${sentences.length}문장`);
       };
     }
 
