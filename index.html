@@ -775,6 +775,7 @@
       ytPendingSeek: null,
       programmaticScrollUntil: 0,
       lastManualScrollAt: 0,
+      lastKnownTime: null,
       // timers
       wordTimer: null,
       extSyncTimer: null,
@@ -1176,6 +1177,17 @@
         if (!state.ytPlayer || !state.ytPlayerReady || l.sourceType !== 'youtube') return;
         let t = 0;
         try { t = Number(state.ytPlayer.getCurrentTime() || 0); } catch (e) { return; }
+        // Detect an in-video seek/skip (double-tap, progress bar): a time jump
+        // far larger than one poll interval. Resume auto-scroll right away.
+        const prevT = state.lastKnownTime;
+        state.lastKnownTime = t;
+        const cur = currentSentence();
+        const isLoopSeek = (state.isPinned || state.repeatMode > 0) && cur &&
+          Math.abs(t - (cur.start || 0)) < 1.5 && prevT !== null && prevT >= (cur.end || 0) - 2;
+        if (prevT !== null && Math.abs(t - prevT) > 2.5 && !isLoopSeek) {
+          resumeAutoScrollAfterSeek(t);
+          return;
+        }
         const rStart = l.rangeStart || 0;
         const rEnd = Math.min(rStart + MAX_DURATION_SEC, l.rangeEnd || (rStart + 60));
         updateScrubber(Math.max(0, t - rStart), Math.max(1, rEnd - rStart));
@@ -1237,6 +1249,7 @@
     }
 
     function seekYouTubeTo(sec) {
+      resumeAutoScrollAfterSeek(sec);
       if (state.ytPlayer && state.ytPlayerReady) {
         try { state.ytPlayer.seekTo(sec, true); state.ytPlayer.playVideo(); state.isPlaying = true; updatePlayIcons(); startYouTubePolling(); return true; } catch (e) {}
       }
@@ -1299,7 +1312,7 @@
         a.ontimeupdate = () => {
           const l = currentLesson();
           updateScrubber(Math.max(0, a.currentTime - (l.rangeStart || 0)), a.duration || (l.rangeEnd || 60));
-          syncActiveSentenceByTime(a.currentTime);
+          detectSeekAndSync(a.currentTime);
         };
       } else {
         aw.classList.add('hidden');
@@ -1310,7 +1323,7 @@
         v.ontimeupdate = () => {
           const l = currentLesson();
           updateScrubber(Math.max(0, v.currentTime - (l.rangeStart || 0)), v.duration || (l.rangeEnd || 60));
-          syncActiveSentenceByTime(v.currentTime);
+          detectSeekAndSync(v.currentTime);
         };
       }
     }
@@ -1473,20 +1486,38 @@
       document.getElementById('tts-live-caption-text').textContent = currentSentence().en || '';
     }
 
-    function scrollToActiveSentence(force) {
+    function scrollToActiveSentence(force, explicitJump) {
+      // force = seek re-sync (still respects the ON/OFF toggle);
+      // explicitJump = user pressed "현재 위치로" (always scrolls)
+      if (!state.autoScroll && !explicitJump) return;
+      if (state.activeTab !== 'subtitles') return;
       if (!force) {
-        if (!state.autoScroll || state.activeTab !== 'subtitles') return;
         // Don't yank the screen while the user is reading/scrolling manually (8s grace)
         if (Date.now() - state.lastManualScrollAt < 8000) return;
       }
       const card = document.getElementById(`sent-card-${state.currentSentenceIdx}`);
       if (!card) return;
       state.programmaticScrollUntil = Date.now() + 1500;
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.scrollIntoView({ behavior: force ? 'auto' : 'smooth', block: 'center' });
     }
 
-    function syncActiveSentenceByTime(absTime) {
-      if (state.isPinned) return;
+    // A seek (scrubber, in-video skip, sentence tap) must resume auto-scroll
+    // immediately: clear the manual-scroll grace and force a re-sync.
+    function resumeAutoScrollAfterSeek(absTime) {
+      state.lastManualScrollAt = 0;
+      state.lastKnownTime = absTime;
+      syncActiveSentenceByTime(absTime, true);
+    }
+
+    function detectSeekAndSync(absTime) {
+      const prevT = state.lastKnownTime;
+      state.lastKnownTime = absTime;
+      if (prevT !== null && Math.abs(absTime - prevT) > 2.5) { resumeAutoScrollAfterSeek(absTime); return; }
+      syncActiveSentenceByTime(absTime);
+    }
+
+    function syncActiveSentenceByTime(absTime, force) {
+      if (state.isPinned && !force) return;
       const l = currentLesson();
       if (!l.sentences || !l.sentences.length) return;
       let idx = l.sentences.findIndex(s => absTime >= s.start && absTime < s.end);
@@ -1496,15 +1527,19 @@
           if (absTime >= l.sentences[i].start) { idx = i; break; }
         }
       }
-      if (idx !== -1 && idx !== state.currentSentenceIdx) {
+      if (idx === -1) return;
+      const page = Math.floor(idx / 20);
+      const changed = idx !== state.currentSentenceIdx || page !== state.chunkPage;
+      if (changed || force) {
         state.currentSentenceIdx = idx;
-        const page = Math.floor(idx / 20);
-        if (page !== state.chunkPage) state.chunkPage = page;
+        state.chunkPage = page;
         renderSubtitles();
         if (state.activeTab === 'shadowing') renderShadowing();
         updateSaveButtonUI();
         updateTtsLiveCaption();
-        scrollToActiveSentence(false);
+        // Scroll after the re-render so the target card exists in the DOM,
+        // even when the seek landed on a different chunk page.
+        requestAnimationFrame(() => scrollToActiveSentence(!!force));
       }
     }
 
@@ -1622,6 +1657,7 @@
           renderAll();
           if (l.sourceType === 'extsync') {
             state.extSyncTime = s.start || 0;
+            resumeAutoScrollAfterSeek(s.start || 0);
             updateExtSyncUI();
             startExtSyncTimer();
           } else if (l.sourceType === 'direct' || l.sourceType === 'local') {
@@ -1632,6 +1668,7 @@
               state.isPlaying = true;
               updatePlayIcons();
             } catch (e) {}
+            resumeAutoScrollAfterSeek(s.start || 0);
           } else if (l.sourceType === 'youtube') {
             seekYouTubeTo(s.start || 0);
           } else if (l.sourceType === 'tts') {
@@ -2160,12 +2197,14 @@
         const absT = (l.rangeStart || 0) + rel;
         if (l.sourceType === 'extsync') {
           state.extSyncTime = absT;
+          resumeAutoScrollAfterSeek(absT);
           updateExtSyncUI();
         } else if (l.sourceType === 'youtube') {
           seekYouTubeTo(absT);
           document.getElementById('time-current').textContent = formatTime(rel);
         } else if (l.sourceType === 'direct' || l.sourceType === 'local') {
           try { getActiveNativeEl().currentTime = absT; } catch (err) {}
+          resumeAutoScrollAfterSeek(absT);
         } else {
           const idx = l.sentences.findIndex(s => absT >= s.start && absT < s.end);
           if (idx !== -1) {
@@ -2201,7 +2240,7 @@
       document.getElementById('btn-jump-active').onclick = () => {
         state.chunkPage = Math.floor(state.currentSentenceIdx / 20);
         renderSubtitles();
-        scrollToActiveSentence(true);
+        scrollToActiveSentence(true, true);
       };
       document.getElementById('toggle-autoscroll').onclick = (e) => {
         state.autoScroll = !state.autoScroll;
@@ -2212,10 +2251,14 @@
         if (state.autoScroll) { state.lastManualScrollAt = 0; scrollToActiveSentence(true); }
         showToast(state.autoScroll ? '자동 스크롤을 켰습니다.' : '자동 스크롤을 껐습니다.');
       };
-      document.getElementById('main-scroll').addEventListener('scroll', () => {
-        if (Date.now() < state.programmaticScrollUntil) { state.programmaticScrollUntil = Date.now() + 400; return; }
-        state.lastManualScrollAt = Date.now();
-      }, { passive: true });
+      // Detect MANUAL scrolling from real input only. Listening to 'scroll'
+      // also fires for re-render scroll adjustments and programmatic
+      // scrollIntoView, which kept renewing the 8s grace and made
+      // auto-scroll look permanently stopped after a seek.
+      const mainScrollEl = document.getElementById('main-scroll');
+      const markManualScroll = () => { state.lastManualScrollAt = Date.now(); };
+      mainScrollEl.addEventListener('wheel', markManualScroll, { passive: true });
+      mainScrollEl.addEventListener('touchmove', markManualScroll, { passive: true });
       document.getElementById('btn-chunk-prev').onclick = () => { state.chunkPage = Math.max(0, state.chunkPage - 1); renderSubtitles(); };
       document.getElementById('btn-chunk-next').onclick = () => { state.chunkPage += 1; renderSubtitles(); };
 
